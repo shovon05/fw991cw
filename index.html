@@ -3,116 +3,282 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>fx-991CW Web — Scientific Calculator Clone</title>
-<meta name="description" content="A functional, in-browser clone of the Casio fx-991CW scientific calculator. No install, no build step, runs entirely client-side.">
+<title>fx-991CW Web — Scientific Calculator</title>
+<meta name="description" content="A functional, keyboard-integrated browser clone of the Casio fx-991CW ClassWiz scientific calculator. Pure HTML/CSS/JS, offline-capable.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<main class="page">
-  <div class="calculator" id="calculator">
+<main class="workspace" id="workspace">
+  <div class="calculator" id="calculator" role="application" aria-label="fx-991CW Scientific Calculator">
 
-    <div class="brand-row">
-      <span class="brand">CASIO</span>
-      <span class="model">fx-991CW <span class="clone-tag">web clone</span></span>
-      <button class="history-btn" id="historyToggle" title="Calculation history" aria-label="Toggle calculation history">⏱</button>
-    </div>
-
-    <section class="screen" aria-label="Calculator display">
-      <div class="screen-indicators">
-        <span id="ind-shift" class="indicator">SHIFT</span>
-        <span id="ind-alpha" class="indicator">ALPHA</span>
-        <span id="ind-hyp" class="indicator">HYP</span>
-        <span id="ind-m" class="indicator">M</span>
-        <span id="ind-mode" class="indicator mode-badge" title="Click to cycle DEG / RAD / GRAD">DEG</span>
-        <span id="ind-sd" class="indicator sd-toggle" title="Toggle fraction / decimal display">a b/c ⇔ d/c</span>
+    <!-- Top Bezel: Brand + Solar Cell + Utility Triggers -->
+    <header class="brand-row">
+      <div class="brand-block">
+        <div class="brand-top">
+          <span class="brand">CASIO</span>
+          <span class="model">fx-991CW</span>
+        </div>
+        <span class="classwiz-tag">CLASSWIZ <span class="clone-tag">web</span></span>
       </div>
-      <div class="screen-expr" id="exprDisplay" aria-live="polite"></div>
-      <div class="screen-result" id="resultDisplay">0</div>
+
+      <div class="solar-panel" aria-hidden="true" title="Solar power cell (decorative)">
+        <span></span><span></span><span></span><span></span>
+      </div>
+
+      <div class="top-tools">
+        <button class="tool-btn" id="varsToggle" type="button" title="Variables &amp; Memory (A–F, x, y, M)" aria-label="Toggle variables panel">x</button>
+        <button class="tool-btn" id="historyToggle" type="button" title="Calculation history (↑ / ↓)" aria-label="Toggle calculation history">⏱</button>
+        <button class="tool-btn" id="helpToggle" type="button" title="Keyboard shortcuts (?)" aria-label="Toggle keyboard shortcuts">?</button>
+      </div>
+    </header>
+
+    <!-- Monochrome ClassWiz LCD Screen -->
+    <section class="screen-bezel">
+      <div class="screen" id="screen" aria-label="Calculator display">
+        <div class="screen-indicators">
+          <span id="ind-shift" class="indicator ind-pill ind-shift">S</span>
+          <span id="ind-alpha" class="indicator ind-pill ind-alpha">A</span>
+          <span id="ind-hyp" class="indicator ind-pill">HYP</span>
+          <span id="ind-sto" class="indicator ind-pill ind-sto">STO</span>
+          <span id="ind-m" class="indicator ind-pill">M</span>
+          <span id="ind-app" class="indicator app-badge" title="Active app — click to open HOME menu">CALC</span>
+          <span id="ind-mode" class="indicator mode-badge" title="Click to cycle DEG / RAD / GRAD (m)">DEG</span>
+          <span id="ind-sd" class="indicator sd-toggle" title="Cycle format: Decimal / Fraction / ENG / DMS (f)">DEC</span>
+        </div>
+
+        <!-- Standard Expression + Result Display -->
+        <div class="screen-main" id="screenMain">
+          <div class="screen-expr" id="exprDisplay" aria-live="polite"></div>
+          <div class="screen-sub" id="subDisplay" aria-live="polite"></div>
+          <div class="screen-result" id="resultDisplay">0</div>
+        </div>
+
+        <!-- LCD Overlay for HOME / CATALOG / VAR / BASE-N / EQN / TABLE / STAT -->
+        <div class="lcd-overlay" id="lcdOverlay" hidden></div>
+
+        <!-- Subtle transient feedback toast (e.g. COPIED, STO -> A) -->
+        <div class="lcd-toast" id="lcdToast" aria-live="polite"></div>
+      </div>
     </section>
 
-    <aside class="history-panel" id="historyPanel" aria-label="History">
-      <div class="history-header">
-        <span>History</span>
-        <button id="clearHistory" class="clear-history-btn">Clear</button>
-      </div>
-      <ul class="history-list" id="historyList"></ul>
-    </aside>
-
+    <!-- 5-Column CW Keypad -->
     <section class="keypad" aria-label="Calculator keys">
 
-      <!-- Row 1: mode / navigation -->
-      <button class="key key-mod" data-action="shift">SHIFT</button>
-      <button class="key key-mod key-alpha" data-action="alpha">ALPHA</button>
-      <button class="key key-fn" data-action="mode"><span class="shift-label">&nbsp;</span>MODE</button>
-      <button class="key key-fn" data-action="left"><span class="shift-label">HOME</span>◀</button>
-      <button class="key key-fn" data-action="right"><span class="shift-label">END</span>▶</button>
+      <!-- Row 1: Modifiers + Up + HOME + CATALOG -->
+      <button class="key key-mod key-shift" type="button" data-action="shift" title="SHIFT (F2)">
+        <span class="key-top">SHIFT</span>
+      </button>
+      <button class="key key-mod key-alpha" type="button" data-action="alpha" title="ALPHA (\)">
+        <span class="key-top">ALPHA</span>
+      </button>
+      <button class="key key-nav" type="button" data-action="up" title="Up / Previous History (↑)">
+        <span class="shift-label">HIST</span>▲
+      </button>
+      <button class="key key-ctrl" type="button" data-action="home" title="HOME App Menu (F4)">
+        <span class="shift-label">SET</span>HOME
+      </button>
+      <button class="key key-ctrl" type="button" data-action="catalog" title="Function &amp; Constant Catalog (F3)">
+        <span class="shift-label">CONST</span>CATLG
+      </button>
 
-      <!-- Row 2: advanced math -->
-      <button class="key" data-action="recip" data-insert="^(-1)"><span class="shift-label">&nbsp;</span>x⁻¹</button>
-      <button class="key" data-action="pow2" data-insert="^2" data-shift-insert="^3"><span class="shift-label">x³</span>x²</button>
-      <button class="key" data-action="sqrt" data-insert="sqrt(" data-shift-insert="cbrt("><span class="shift-label">∛</span>√</button>
-      <button class="key" data-action="pow" data-insert="^" data-shift-insert="^(1/("><span class="shift-label">ˣ√y</span>xʸ</button>
-      <button class="key" data-action="log" data-insert="log(" data-shift-insert="10^("><span class="shift-label">10ˣ</span>log</button>
+      <!-- Row 2: Mode + Left/Down/Right + Format -->
+      <button class="key key-ctrl" type="button" data-action="mode" data-shift-action="eng" title="Angle Unit DEG/RAD/GRAD (m) | SHIFT: ENG">
+        <span class="shift-label">ENG</span>MODE
+      </button>
+      <button class="key key-nav" type="button" data-action="left" title="Move Cursor Left (←) | SHIFT: Start (Home)">
+        <span class="shift-label">HOME</span>◀
+      </button>
+      <button class="key key-nav" type="button" data-action="down" title="Down / Next History (↓)">
+        <span class="shift-label">OK</span>▼
+      </button>
+      <button class="key key-nav" type="button" data-action="right" title="Move Cursor Right (→) | SHIFT: End (End)">
+        <span class="shift-label">END</span>▶
+      </button>
+      <button class="key key-ctrl" type="button" data-action="sd" title="FORMAT / S⇔D (f)">
+        <span class="shift-label">DMS</span>FORMAT
+      </button>
 
-      <!-- Row 3: trig / hyperbolic -->
-      <button class="key key-mod" data-action="hyp"><span class="shift-label">&nbsp;</span>hyp</button>
-      <button class="key" data-action="sin"><span class="shift-label">sin⁻¹</span>sin</button>
-      <button class="key" data-action="cos"><span class="shift-label">cos⁻¹</span>cos</button>
-      <button class="key" data-action="tan"><span class="shift-label">tan⁻¹</span>tan</button>
-      <button class="key" data-action="ln" data-insert="ln(" data-shift-insert="exp("><span class="shift-label">eˣ</span>ln</button>
+      <!-- Row 3: Powers, Roots, Log + ALPHA A–E -->
+      <button class="key key-sci" type="button" data-action="recip" data-insert="^(-1)" data-shift-insert="abs(" data-alpha-insert="A" title="Reciprocal (i) | SHIFT: abs | ALPHA: A">
+        <span class="key-legends"><span class="shift-label">Abs</span><span class="alpha-label">A</span></span>x⁻¹
+      </button>
+      <button class="key key-sci" type="button" data-action="pow2" data-insert="^2" data-shift-insert="^3" data-alpha-insert="B" title="Square (q) | SHIFT: Cube (Q) | ALPHA: B">
+        <span class="key-legends"><span class="shift-label">x³</span><span class="alpha-label">B</span></span>x²
+      </button>
+      <button class="key key-sci" type="button" data-action="sqrt" data-insert="sqrt(" data-shift-insert="cbrt(" data-alpha-insert="C" title="Square Root (r) | SHIFT: Cube Root (R) | ALPHA: C">
+        <span class="key-legends"><span class="shift-label">∛</span><span class="alpha-label">C</span></span>√
+      </button>
+      <button class="key key-sci" type="button" data-action="pow" data-insert="^" data-shift-insert="ˣ√(" data-alpha-insert="D" title="Power (^) | SHIFT: nth Root | ALPHA: D">
+        <span class="key-legends"><span class="shift-label">ˣ√y</span><span class="alpha-label">D</span></span>xʸ
+      </button>
+      <button class="key key-sci" type="button" data-action="log" data-insert="log(" data-shift-insert="10^(" data-alpha-insert="E" title="log₁₀ (l) | SHIFT: 10ˣ (L) | ALPHA: E">
+        <span class="key-legends"><span class="shift-label">10ˣ</span><span class="alpha-label">E</span></span>log
+      </button>
 
-      <!-- Row 4: grouping / constants -->
-      <button class="key" data-action="lparen" data-insert="("><span class="shift-label">&nbsp;</span>(</button>
-      <button class="key" data-action="rparen" data-insert=")"><span class="shift-label">&nbsp;</span>)</button>
-      <button class="key" data-action="const-pi" data-insert="π"><span class="shift-label">&nbsp;</span>π</button>
-      <button class="key" data-action="const-e" data-insert="e"><span class="shift-label">&nbsp;</span>e</button>
-      <button class="key" data-action="percent" data-insert="%"><span class="shift-label">&nbsp;</span>%</button>
+      <!-- Row 4: Hyp, Trig, Ln + ALPHA F, x, y, i, comma -->
+      <button class="key key-sci key-hyp" type="button" data-action="hyp" data-alpha-insert="F" title="Hyperbolic (h) | ALPHA: F">
+        <span class="key-legends"><span class="shift-label">&nbsp;</span><span class="alpha-label">F</span></span>hyp
+      </button>
+      <button class="key key-sci" type="button" data-action="sin" data-alpha-insert="x" title="sin (s) | SHIFT: sin⁻¹ (S) | ALPHA: x">
+        <span class="key-legends"><span class="shift-label">sin⁻¹</span><span class="alpha-label">x</span></span>sin
+      </button>
+      <button class="key key-sci" type="button" data-action="cos" data-alpha-insert="y" title="cos (c) | SHIFT: cos⁻¹ (C) | ALPHA: y">
+        <span class="key-legends"><span class="shift-label">cos⁻¹</span><span class="alpha-label">y</span></span>cos
+      </button>
+      <button class="key key-sci" type="button" data-action="tan" data-alpha-insert="i" title="tan (t) | SHIFT: tan⁻¹ (T) | ALPHA: i">
+        <span class="key-legends"><span class="shift-label">tan⁻¹</span><span class="alpha-label">i</span></span>tan
+      </button>
+      <button class="key key-sci" type="button" data-action="ln" data-insert="ln(" data-shift-insert="exp(" data-alpha-insert="," title="ln (n) | SHIFT: eˣ (N) | ALPHA: ,">
+        <span class="key-legends"><span class="shift-label">eˣ</span><span class="alpha-label">,</span></span>ln
+      </button>
 
-      <!-- Row 5: memory -->
-      <button class="key key-mem" data-action="mplus"><span class="shift-label">STO</span>M+</button>
-      <button class="key key-mem" data-action="mminus"><span class="shift-label">&nbsp;</span>M-</button>
-      <button class="key key-mem" data-action="mrecall"><span class="shift-label">&nbsp;</span>MR</button>
-      <button class="key key-mem" data-action="mclear"><span class="shift-label">&nbsp;</span>MC</button>
-      <button class="key" data-action="fact" data-insert="!"><span class="shift-label">&nbsp;</span>x!</button>
+      <!-- Row 5: Grouping, Constants, Combinatorics, Percent -->
+      <button class="key key-sci" type="button" data-action="lparen" data-insert="(" data-shift-insert="nCr(" data-alpha-insert="°" title="( | SHIFT: nCr | ALPHA: °">
+        <span class="key-legends"><span class="shift-label">nCr</span><span class="alpha-label">°</span></span>(
+      </button>
+      <button class="key key-sci" type="button" data-action="rparen" data-insert=")" data-shift-insert="nPr(" data-alpha-insert="'" title=") | SHIFT: nPr | ALPHA: '">
+        <span class="key-legends"><span class="shift-label">nPr</span><span class="alpha-label">'</span></span>)
+      </button>
+      <button class="key key-sci" type="button" data-action="const-pi" data-insert="π" data-shift-insert="Ran#" data-alpha-insert="\"" title="π (p) | SHIFT: Ran# | ALPHA: &quot;">
+        <span class="key-legends"><span class="shift-label">Ran#</span><span class="alpha-label">"</span></span>π
+      </button>
+      <button class="key key-sci" type="button" data-action="const-e" data-insert="e" data-shift-insert="Pol(" data-alpha-insert="∠" title="Euler e (e) | SHIFT: Pol( | ALPHA: ∠">
+        <span class="key-legends"><span class="shift-label">Pol</span><span class="alpha-label">∠</span></span>e
+      </button>
+      <button class="key key-sci" type="button" data-action="percent" data-insert="%" data-shift-insert="Rec(" title="Percent (%) | SHIFT: Rec(">
+        <span class="key-legends"><span class="shift-label">Rec</span><span class="alpha-label">&nbsp;</span></span>%
+      </button>
 
-      <!-- Row 6: digits 7-9 + edit -->
-      <button class="key key-num" data-action="digit" data-digit="7">7</button>
-      <button class="key key-num" data-action="digit" data-digit="8">8</button>
-      <button class="key key-num" data-action="digit" data-digit="9">9</button>
-      <button class="key key-clear" data-action="del">DEL</button>
-      <button class="key key-clear key-ac" data-action="ac">AC</button>
+      <!-- Row 6: Memory, Variables & Factorial -->
+      <button class="key key-mem" type="button" data-action="mplus" title="M+ | SHIFT: STO (Store to M or variable)">
+        <span class="shift-label">STO</span>M+
+      </button>
+      <button class="key key-mem" type="button" data-action="mminus" data-shift-action="vars" title="M− | SHIFT: VAR (Variables)">
+        <span class="shift-label">VAR</span>M−
+      </button>
+      <button class="key key-mem" type="button" data-action="mrecall" title="MR (Recall M)">
+        <span class="shift-label">&nbsp;</span>MR
+      </button>
+      <button class="key key-mem" type="button" data-action="mclear" title="MC (Clear M)">
+        <span class="shift-label">&nbsp;</span>MC
+      </button>
+      <button class="key key-sci" type="button" data-action="fact" data-insert="!" data-shift-insert=" mod " title="Factorial x! (!) | SHIFT: mod">
+        <span class="shift-label">mod</span>x!
+      </button>
 
-      <!-- Row 7: digits 4-6 + × ÷ -->
-      <button class="key key-num" data-action="digit" data-digit="4">4</button>
-      <button class="key key-num" data-action="digit" data-digit="5">5</button>
-      <button class="key key-num" data-action="digit" data-digit="6">6</button>
-      <button class="key key-op" data-action="mul" data-insert="×">×</button>
-      <button class="key key-op" data-action="div" data-insert="÷">÷</button>
+      <!-- Row 7: 7 8 9 DEL AC -->
+      <button class="key key-num" type="button" data-action="digit" data-digit="7">7</button>
+      <button class="key key-num" type="button" data-action="digit" data-digit="8">8</button>
+      <button class="key key-num" type="button" data-action="digit" data-digit="9">9</button>
+      <button class="key key-clear key-del" type="button" data-action="del" title="Delete (Backspace)">DEL</button>
+      <button class="key key-clear key-ac" type="button" data-action="ac" title="All Clear / Exit Menu (Esc / Delete)">AC</button>
 
-      <!-- Row 8: digits 1-3 + + - -->
-      <button class="key key-num" data-action="digit" data-digit="1">1</button>
-      <button class="key key-num" data-action="digit" data-digit="2">2</button>
-      <button class="key key-num" data-action="digit" data-digit="3">3</button>
-      <button class="key key-op" data-action="add" data-insert="+">+</button>
-      <button class="key key-op" data-action="sub" data-insert="-">−</button>
+      <!-- Row 8: 4 5 6 × ÷ -->
+      <button class="key key-num" type="button" data-action="digit" data-digit="4">4</button>
+      <button class="key key-num" type="button" data-action="digit" data-digit="5">5</button>
+      <button class="key key-num" type="button" data-action="digit" data-digit="6">6</button>
+      <button class="key key-op" type="button" data-action="mul" data-insert="×">×</button>
+      <button class="key key-op" type="button" data-action="div" data-insert="÷">÷</button>
 
-      <!-- Row 9: 0, ., ×10^x, Ans, = -->
-      <button class="key key-num key-zero" data-action="digit" data-digit="0">0</button>
-      <button class="key key-num" data-action="dot" data-insert=".">.</button>
-      <button class="key" data-action="tenpow" data-insert="×10^"><span class="shift-label">&nbsp;</span>×10ˣ</button>
-      <button class="key" data-action="ans">Ans</button>
-      <button class="key key-equals" data-action="equals">=</button>
+      <!-- Row 9: 1 2 3 + − -->
+      <button class="key key-num" type="button" data-action="digit" data-digit="1">1</button>
+      <button class="key key-num" type="button" data-action="digit" data-digit="2">2</button>
+      <button class="key key-num" type="button" data-action="digit" data-digit="3">3</button>
+      <button class="key key-op" type="button" data-action="add" data-insert="+">+</button>
+      <button class="key key-op" type="button" data-action="sub" data-insert="-">−</button>
+
+      <!-- Row 10: 0 . ×10^x Ans EXE/= -->
+      <button class="key key-num key-zero" type="button" data-action="digit" data-digit="0">0</button>
+      <button class="key key-num" type="button" data-action="dot" data-insert=".">.</button>
+      <button class="key key-sci-low" type="button" data-action="tenpow" data-insert="×10^" data-shift-insert="π" title="×10ˣ (E)">
+        <span class="shift-label">ENG</span>×10ˣ
+      </button>
+      <button class="key key-sci-low" type="button" data-action="ans" data-shift-action="preans" title="Ans (a) | SHIFT: PreAns">
+        <span class="shift-label">PreAns</span>Ans
+      </button>
+      <button class="key key-equals" type="button" data-action="equals" title="Execute / Equals (Enter / =)">EXE</button>
 
     </section>
   </div>
 
-  <p class="disclaimer">
-    Independent fan-made project. Not affiliated with or endorsed by CASIO Computer Co., Ltd.
-    "CASIO" and "fx-991CW" are trademarks of their respective owner, referenced here for descriptive purposes only.
-  </p>
+  <!-- Companion Side Panels (History / Variables / Keyboard Help) -->
+  <aside class="side-drawer" id="historyPanel" aria-label="Calculation History">
+    <div class="drawer-header">
+      <span>History</span>
+      <div class="drawer-actions">
+        <button id="clearHistory" class="drawer-btn" type="button">Clear</button>
+        <button class="drawer-close" type="button" data-close-drawer="historyPanel" aria-label="Close history">✕</button>
+      </div>
+    </div>
+    <ul class="history-list" id="historyList"></ul>
+  </aside>
+
+  <aside class="side-drawer" id="varsPanel" aria-label="Variables and Memory">
+    <div class="drawer-header">
+      <span>Variables &amp; Memory</span>
+      <div class="drawer-actions">
+        <button id="clearVars" class="drawer-btn" type="button">Reset</button>
+        <button class="drawer-close" type="button" data-close-drawer="varsPanel" aria-label="Close variables">✕</button>
+      </div>
+    </div>
+    <p class="drawer-hint">Click a variable to insert it, or click <strong>STO</strong> to store the current result.</p>
+    <div class="vars-grid" id="varsList"></div>
+  </aside>
+
+  <aside class="side-drawer" id="helpPanel" aria-label="Keyboard Shortcuts">
+    <div class="drawer-header">
+      <span>Keyboard Shortcuts</span>
+      <div class="drawer-actions">
+        <button class="drawer-close" type="button" data-close-drawer="helpPanel" aria-label="Close shortcuts">✕</button>
+      </div>
+    </div>
+    <div class="shortcut-list">
+      <div class="sc-group">
+        <h4>Entry &amp; Editing</h4>
+        <div class="sc-row"><kbd>0–9</kbd> <kbd>.</kbd> <span>Digits &amp; decimal</span></div>
+        <div class="sc-row"><kbd>+</kbd> <kbd>-</kbd> <kbd>*</kbd> <kbd>/</kbd> <kbd>^</kbd> <span>Operators &amp; power</span></div>
+        <div class="sc-row"><kbd>(</kbd> <kbd>)</kbd> <kbd>,</kbd> <kbd>%</kbd> <kbd>!</kbd> <span>Grouping &amp; postfix</span></div>
+        <div class="sc-row"><kbd>Enter</kbd> / <kbd>=</kbd> <span>Evaluate (EXE)</span></div>
+        <div class="sc-row"><kbd>Backspace</kbd> <span>Smart token delete (DEL)</span></div>
+        <div class="sc-row"><kbd>Esc</kbd> / <kbd>Del</kbd> <span>Close menu or AC</span></div>
+        <div class="sc-row"><kbd>←</kbd> <kbd>→</kbd> <kbd>Home</kbd> <kbd>End</kbd> <span>Cursor navigation</span></div>
+        <div class="sc-row"><kbd>↑</kbd> <kbd>↓</kbd> <span>History replay / Menu nav</span></div>
+      </div>
+      <div class="sc-group">
+        <h4>Scientific &amp; Modes</h4>
+        <div class="sc-row"><kbd>s</kbd> / <kbd>S</kbd> <span>sin( / sin⁻¹(</span></div>
+        <div class="sc-row"><kbd>c</kbd> / <kbd>C</kbd> <span>cos( / cos⁻¹(</span></div>
+        <div class="sc-row"><kbd>t</kbd> / <kbd>T</kbd> <span>tan( / tan⁻¹(</span></div>
+        <div class="sc-row"><kbd>h</kbd> <span>Toggle HYP</span></div>
+        <div class="sc-row"><kbd>l</kbd> / <kbd>L</kbd> <span>log( / 10ˣ</span></div>
+        <div class="sc-row"><kbd>n</kbd> / <kbd>N</kbd> <span>ln( / eˣ</span></div>
+        <div class="sc-row"><kbd>r</kbd> / <kbd>R</kbd> <span>√( / ∛(</span></div>
+        <div class="sc-row"><kbd>q</kbd> / <kbd>Q</kbd> <span>x² / x³</span></div>
+        <div class="sc-row"><kbd>i</kbd> / <kbd>I</kbd> <span>x⁻¹ (or i in CMPLX) / x⁻¹</span></div>
+        <div class="sc-row"><kbd>p</kbd> / <kbd>e</kbd> <span>Constants π / e</span></div>
+        <div class="sc-row"><kbd>x</kbd> / <kbd>y</kbd> <span>Variables x / y</span></div>
+        <div class="sc-row"><kbd>a</kbd> / <kbd>A</kbd> <span>Ans / abs(</span></div>
+        <div class="sc-row"><kbd>E</kbd> <span>×10ˣ exponent</span></div>
+      </div>
+      <div class="sc-group">
+        <h4>Controls &amp; Clipboard</h4>
+        <div class="sc-row"><kbd>F2</kbd> / <kbd>\</kbd> <span>Toggle SHIFT / ALPHA</span></div>
+        <div class="sc-row"><kbd>F3</kbd> / <kbd>F4</kbd> <span>CATALOG / HOME</span></div>
+        <div class="sc-row"><kbd>m</kbd> / <kbd>f</kbd> <span>Angle Mode / FORMAT</span></div>
+        <div class="sc-row"><kbd>Ctrl/⌘+C</kbd> <span>Copy result</span></div>
+        <div class="sc-row"><kbd>Ctrl/⌘+V</kbd> <span>Paste expression</span></div>
+        <div class="sc-row"><kbd>?</kbd> / <kbd>F1</kbd> <span>Toggle this guide</span></div>
+      </div>
+    </div>
+  </aside>
 </main>
+
+<footer class="disclaimer">
+  Independent fan-made project. Not affiliated with or endorsed by CASIO Computer Co., Ltd.
+  "CASIO", "fx-991CW", and "CLASSWIZ" are trademarks of their respective owner, referenced for descriptive purposes only.
+</footer>
 
 <script src="script.js"></script>
 </body>
