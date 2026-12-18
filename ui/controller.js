@@ -117,9 +117,10 @@
       rows: [],
     },
 
-    stat: {
-      data: [],
-      input: "",
+    stat: global.AppStatistics ? global.AppStatistics.createStatState() : {
+      mode: "1VAR", data: [], yData: [], freq: [], useFreq: false, activeCol: 0, input: "",
+      regType: "linear", predictXInput: "0", distType: "normCD", distParams: ["0", "1", "0", "1"],
+      distActiveParam: 0, plotKind: "histogram",
     },
   };
 
@@ -733,20 +734,139 @@
     if (state.app === "STAT") {
       el.lcdOverlay.hidden = false;
       el.screenMain.style.display = "none";
-      const st = Solvers.stats1Var(state.stat.data);
-      el.lcdOverlay.innerHTML = `
-        <div class="lcd-title"><span>1-VAR STAT (n=${state.stat.data.length})</span><span class="lcd-hint">Add: [${Core.escapeHtml(state.stat.input || "_")}] + EXE</span></div>
-        ${st ? `
-          <div class="stat-summary">
+      const stState = state.stat;
+      const freqs = stState.useFreq && stState.freq.length === stState.data.length ? stState.freq : null;
+      const tabs = [["1VAR", "1-Var"], ["2VAR", "2-Var"], ["REG", "Reg"], ["DIST", "Dist"], ["PLOT", "Plot"]];
+      const headerHtml = `
+        <div class="lcd-title">
+          <span>STAT (${stState.mode}, n=${stState.data.length})</span>
+          <span class="eqn-tabs">
+            ${tabs.map(([m, l]) => `<button type="button" class="eqn-tab ${stState.mode === m ? "active" : ""}" data-stat-mode="${m}">${l}</button>`).join("")}
+            <button type="button" class="eqn-tab ${stState.useFreq ? "active" : ""}" data-stat-freq="1">Freq:${stState.useFreq ? "On" : "Off"}</button>
+          </span>
+        </div>`;
+
+      let bodyHtml = "";
+      if (stState.mode === "1VAR") {
+        const st = global.AppStatistics.stats1Var(stState.data, freqs);
+        const colName = stState.activeCol === 2 && stState.useFreq ? "Freq" : "x";
+        bodyHtml = `
+          <div class="lcd-hint">Add ${colName}: [${Core.escapeHtml(stState.input || "_")}] + EXE (◀▶ col)</div>
+          ${st ? `<div class="stat-summary">
+            <span>n=${st.n}</span>
             <span>x̄=${Core.escapeHtml(formatPlainNumber(st.mean))}</span>
             <span>Σx=${Core.escapeHtml(formatPlainNumber(st.sum))}</span>
             <span>σx=${Core.escapeHtml(formatPlainNumber(st.sigma))}</span>
             <span>sx=${Core.escapeHtml(formatPlainNumber(st.s))}</span>
-            <span>Med=${Core.escapeHtml(formatPlainNumber(st.med))}</span>
-            <span>min/max=${Core.escapeHtml(formatPlainNumber(st.min))}/${Core.escapeHtml(formatPlainNumber(st.max))}</span>
+            <span>Q1/Med/Q3=${Core.escapeHtml(formatPlainNumber(st.q1))}/${Core.escapeHtml(formatPlainNumber(st.med))}/${Core.escapeHtml(formatPlainNumber(st.q3))}</span>
+          </div>` : `<div class="lcd-hint">Type a number &amp; press EXE to add data. DEL removes last.</div>`}`;
+      } else if (stState.mode === "2VAR") {
+        const st2 = global.AppStatistics.stats2Var(stState.data, stState.yData, freqs);
+        const colName = stState.activeCol === 1 ? "y" : stState.activeCol === 2 ? "Freq" : "x";
+        bodyHtml = `
+          <div class="lcd-hint">Add ${colName}: [${Core.escapeHtml(stState.input || "_")}] + EXE (x=${stState.data.length}, y=${stState.yData.length})</div>
+          ${st2 ? `<div class="stat-summary">
+            <span>x̄=${Core.escapeHtml(formatPlainNumber(st2.meanX))}</span>
+            <span>ȳ=${Core.escapeHtml(formatPlainNumber(st2.meanY))}</span>
+            <span>Σxy=${Core.escapeHtml(formatPlainNumber(st2.sumXY))}</span>
+            <span>σx/σy=${Core.escapeHtml(formatPlainNumber(st2.sigmaX))}/${Core.escapeHtml(formatPlainNumber(st2.sigmaY))}</span>
+          </div>` : `<div class="lcd-hint">Enter paired x and y values using ◀▶ columns.</div>`}`;
+      } else if (stState.mode === "REG") {
+        const regTypes = ["linear", "quadratic", "cubic", "logarithmic", "exponential", "power", "inverse"];
+        let regInfo = "";
+        try {
+          const reg = global.AppStatistics.fitRegression(stState.regType, stState.data, stState.yData, freqs);
+          const xPred = Core.evaluateReal(stState.predictXInput || "0", ctx()).value;
+          const yHat = reg.predictY(xPred);
+          regInfo = `
+            <div class="stat-summary">
+              <span>a=${Core.escapeHtml(formatPlainNumber(reg.a))}</span>
+              <span>b=${Core.escapeHtml(formatPlainNumber(reg.b))}</span>
+              ${reg.c !== undefined ? `<span>c=${Core.escapeHtml(formatPlainNumber(reg.c))}</span>` : ""}
+              ${reg.d !== undefined ? `<span>d=${Core.escapeHtml(formatPlainNumber(reg.d))}</span>` : ""}
+              <span>r=${Core.escapeHtml(formatPlainNumber(reg.r))}</span>
+              <span>R²=${Core.escapeHtml(formatPlainNumber(reg.r2))}</span>
+              <span>ŷ(${Core.escapeHtml(stState.predictXInput || "0")})=${Core.escapeHtml(formatPlainNumber(yHat))}</span>
+            </div>`;
+        } catch (e) {
+          regInfo = `<div class="error">${Core.escapeHtml(e.message || "Need 2-var data")}</div>`;
+        }
+        bodyHtml = `
+          <div class="eqn-tabs">
+            ${regTypes.map((rt) => `<button type="button" class="eqn-tab ${stState.regType === rt ? "active" : ""}" data-reg-type="${rt}">${rt.slice(0, 4)}</button>`).join("")}
           </div>
-        ` : `<div class="lcd-hint">Type a number &amp; press EXE to add data. DEL removes last.</div>`}
-      `;
+          ${regInfo}`;
+      } else if (stState.mode === "DIST") {
+        const distMeta = {
+          normPD: { lbl: "N-PD", params: ["x", "μ", "σ"] },
+          normCD: { lbl: "N-CD", params: ["Lo", "Hi", "μ", "σ"] },
+          invNorm: { lbl: "InvN", params: ["Area", "μ", "σ"] },
+          binomPD: { lbl: "BinPD", params: ["k", "n", "p"] },
+          binomCD: { lbl: "BinCD", params: ["k", "n", "p"] },
+          poisPD: { lbl: "PoisPD", params: ["k", "λ"] },
+          poisCD: { lbl: "PoisCD", params: ["k", "λ"] },
+          tCD: { lbl: "t-CD", params: ["t", "df"] },
+          chi2CD: { lbl: "χ²-CD", params: ["x", "df"] },
+        };
+        const meta = distMeta[stState.distType] || distMeta.normCD;
+        let distOut = "";
+        try {
+          const vals = meta.params.map((_, i) => Core.evaluateReal(stState.distParams[i] || "0", ctx()).value);
+          const D = global.AppStatistics;
+          let ans;
+          if (stState.distType === "normPD") ans = D.normalPdf(vals[0], vals[1], vals[2]);
+          else if (stState.distType === "normCD") ans = D.normalCdf(vals[0], vals[1], vals[2], vals[3]);
+          else if (stState.distType === "invNorm") ans = D.invNormal(vals[0], vals[1], vals[2]);
+          else if (stState.distType === "binomPD") ans = D.binomialPd(vals[0], vals[1], vals[2]);
+          else if (stState.distType === "binomCD") ans = D.binomialCd(vals[0], vals[1], vals[2]);
+          else if (stState.distType === "poisPD") ans = D.poissonPd(vals[0], vals[1]);
+          else if (stState.distType === "poisCD") ans = D.poissonCd(vals[0], vals[1]);
+          else if (stState.distType === "tCD") ans = D.studentTCdf(vals[0], vals[1]);
+          else ans = D.chiSquareCdf(vals[0], vals[1]);
+          distOut = `<div class="eqn-solutions">p = ${Core.escapeHtml(formatPlainNumber(ans))}</div>`;
+        } catch (e) {
+          distOut = `<div class="error">${Core.escapeHtml(e.message || "Math ERROR")}</div>`;
+        }
+        bodyHtml = `
+          <div class="eqn-tabs">
+            ${Object.entries(distMeta).map(([k, v]) => `<button type="button" class="eqn-tab ${stState.distType === k ? "active" : ""}" data-dist-type="${k}">${v.lbl}</button>`).join("")}
+          </div>
+          <div class="eqn-fields">
+            ${meta.params.map((nm, idx) => `<span class="eqn-field ${stState.distActiveParam === idx ? "active" : ""}" data-dist-p="${idx}"><strong>${nm}=</strong>${Core.escapeHtml(stState.distParams[idx] || "0")}</span>`).join("")}
+          </div>
+          ${distOut}`;
+      } else if (stState.mode === "PLOT") {
+        let reg = null;
+        if (stState.plotKind === "scatter" && stState.data.length >= 2 && stState.yData.length === stState.data.length) {
+          try { reg = global.AppStatistics.fitRegression(stState.regType, stState.data, stState.yData, freqs); } catch (_) {}
+        }
+        const svg = global.AppStatistics.renderStatPlotSvg(stState.plotKind, stState.data, stState.yData, reg);
+        bodyHtml = `
+          <div class="eqn-tabs">
+            ${[["histogram", "Hist"], ["scatter", "Scatter"], ["boxplot", "Box"]].map(([k, l]) => `<button type="button" class="eqn-tab ${stState.plotKind === k ? "active" : ""}" data-plot-kind="${k}">${l}</button>`).join("")}
+          </div>
+          <div class="stat-plot-wrap">${svg}</div>`;
+      }
+
+      el.lcdOverlay.innerHTML = headerHtml + bodyHtml;
+      el.lcdOverlay.querySelectorAll("[data-stat-mode]").forEach((b) => {
+        b.addEventListener("click", () => { stState.mode = b.dataset.statMode; render(); });
+      });
+      el.lcdOverlay.querySelectorAll("[data-stat-freq]").forEach((b) => {
+        b.addEventListener("click", () => { stState.useFreq = !stState.useFreq; render(); });
+      });
+      el.lcdOverlay.querySelectorAll("[data-reg-type]").forEach((b) => {
+        b.addEventListener("click", () => { stState.regType = b.dataset.regType; render(); });
+      });
+      el.lcdOverlay.querySelectorAll("[data-dist-type]").forEach((b) => {
+        b.addEventListener("click", () => { stState.distType = b.dataset.distType; stState.distActiveParam = 0; render(); });
+      });
+      el.lcdOverlay.querySelectorAll("[data-dist-p]").forEach((b) => {
+        b.addEventListener("click", () => { stState.distActiveParam = Number(b.dataset.distP); render(); });
+      });
+      el.lcdOverlay.querySelectorAll("[data-plot-kind]").forEach((b) => {
+        b.addEventListener("click", () => { stState.plotKind = b.dataset.plotKind; render(); });
+      });
       return true;
     }
 
@@ -1398,24 +1518,7 @@
     solveQuadratic: (a, b, c) => global.AppEquation.solveQuadratic(a, b, c, settingsStore.get()),
     solveCubic: (a, b, c, d) => global.AppEquation.solveCubic(a, b, c, d, settingsStore.get()),
     solveLinear: (matrix) => global.AppEquation.solveLinear(matrix, settingsStore.get()),
-    stats1Var(data) {
-      if (!data.length) return null;
-      const n = data.length;
-      const sum = data.reduce((a, b) => a + b, 0);
-      const sumSq = data.reduce((a, b) => a + b * b, 0);
-      const mean = sum / n;
-      const varPop = data.reduce((a, b) => a + (b - mean) ** 2, 0) / n;
-      const varSamp = n > 1 ? data.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1) : 0;
-      const sorted = [...data].sort((a, b) => a - b);
-      const median = (arr) => {
-        const mid = Math.floor(arr.length / 2);
-        return arr.length % 2 === 0 ? (arr[mid - 1] + arr[mid]) / 2 : arr[mid];
-      };
-      const med = median(sorted);
-      const q1 = sorted.length >= 2 ? median(sorted.slice(0, Math.floor(n / 2))) : sorted[0];
-      const q3 = sorted.length >= 2 ? median(sorted.slice(Math.ceil(n / 2))) : sorted[0];
-      return { n, mean, sum, sumSq, sigma: Math.sqrt(varPop), s: Math.sqrt(varSamp), min: sorted[0], q1, med, q3, max: sorted[n - 1] };
-    },
+    stats1Var: (data, freqs) => global.AppStatistics.stats1Var(data, freqs),
   };
 
   function eqnFieldNames(type) {
@@ -1519,7 +1622,9 @@
     if (!raw) return;
     try {
       const v = Core.evaluateReal(raw, ctx()).value;
-      state.stat.data.push(v);
+      if (state.stat.activeCol === 1) state.stat.yData.push(v);
+      else if (state.stat.activeCol === 2) state.stat.freq.push(v);
+      else state.stat.data.push(v);
       state.stat.input = "";
       savePersistentState();
     } catch (_) {
@@ -1923,14 +2028,48 @@
     }
 
     if (state.app === "STAT" && !["shift", "alpha", "home", "ac", "historytoggle", "varstoggle", "helptoggle"].includes(action)) {
+      const stState = state.stat;
+      if (stState.mode === "DIST") {
+        if (action === "left") { stState.distActiveParam = (stState.distActiveParam + 3) % 4; render(); return; }
+        if (action === "right") { stState.distActiveParam = (stState.distActiveParam + 1) % 4; render(); return; }
+        if (action === "del") {
+          stState.distParams[stState.distActiveParam] = (stState.distParams[stState.distActiveParam] || "").slice(0, -1);
+          render();
+          return;
+        }
+        if (action === "digit" || action === "dot" || action === "sub") {
+          stState.distParams[stState.distActiveParam] = (stState.distParams[stState.distActiveParam] || "") + (action === "digit" ? payload : action === "dot" ? "." : "-");
+          render();
+          return;
+        }
+        if (action === "equals") { render(); return; }
+      }
+      if (stState.mode === "REG") {
+        if (action === "del") { stState.predictXInput = stState.predictXInput.slice(0, -1); render(); return; }
+        if (action === "digit" || action === "dot" || action === "sub") {
+          stState.predictXInput += action === "digit" ? payload : action === "dot" ? "." : "-";
+          render();
+          return;
+        }
+        if (action === "equals") { render(); return; }
+      }
+      if (action === "left" || action === "right") {
+        const cols = stState.mode === "2VAR" ? (stState.useFreq ? [0, 1, 2] : [0, 1]) : (stState.useFreq ? [0, 2] : [0]);
+        const ci = Math.max(0, cols.indexOf(stState.activeCol));
+        stState.activeCol = cols[(ci + (action === "right" ? 1 : cols.length - 1)) % cols.length];
+        render();
+        return;
+      }
       if (action === "digit" || action === "dot" || action === "sub") {
-        state.stat.input += action === "digit" ? payload : action === "dot" ? "." : "-";
+        stState.input += action === "digit" ? payload : action === "dot" ? "." : "-";
         render();
         return;
       }
       if (action === "del") {
-        if (state.stat.input.length > 0) state.stat.input = state.stat.input.slice(0, -1);
-        else state.stat.data.pop();
+        if (stState.input.length > 0) stState.input = stState.input.slice(0, -1);
+        else if (stState.activeCol === 1) stState.yData.pop();
+        else if (stState.activeCol === 2) stState.freq.pop();
+        else stState.data.pop();
         render();
         return;
       }
@@ -2192,7 +2331,7 @@
         if (state.app === "BASE-N") { state.baseN.expr = "0"; state.baseN.value = 0; state.baseN.error = ""; }
         if (state.app === "STAT") {
           if (state.stat.input) state.stat.input = "";
-          else state.stat.data = [];
+          else { state.stat.data = []; state.stat.yData = []; state.stat.freq = []; }
         }
         if (state.app === "TABLE") {
           const keys = ["fExpr", "gExpr", "start", "end", "step"];

@@ -6,7 +6,7 @@ How to use this file:
 - Fill in the **Module** (file/folder) and **Test** (test name/file) columns when you finish an item.
 - Keep this file updated continuously; it is the progress record that lets any session resume.
 
-Progress summary (update as you go): `100 / 167 done`
+Progress summary (update as you go): `117 / 167 done`
 
 ---
 
@@ -149,23 +149,23 @@ Progress summary (update as you go): `100 / 167 done`
 
 | ID | Feature | Status | Module | Test |
 |---|---|---|---|---|
-| H1 | List-based STAT data editor | TODO | | |
-| H2 | Frequency column support | TODO | | |
-| H3 | 1-variable statistics (mean, sums, σ, s, min, max, quartiles, median) | TODO | | |
-| H4 | 2-variable statistics | TODO | | |
-| H5 | Regression: linear | TODO | | |
-| H6 | Regression: quadratic | TODO | | |
-| H7 | Regression: cubic | TODO | | |
-| H8 | Regression: logarithmic | TODO | | |
-| H9 | Regression: exponential | TODO | | |
-| H10 | Regression: power | TODO | | |
-| H11 | Regression: inverse | TODO | | |
-| H12 | Correlation coefficient and prediction of x / y | TODO | | |
-| H13 | Normal distribution (pdf, cdf, inverse) | TODO | | |
-| H14 | Binomial distribution | TODO | | |
-| H15 | Poisson distribution | TODO | | |
-| H16 | Other distributions available on the real device | TODO | | |
-| H17 | Statistical plots: histogram, scatter, box plot | TODO | | |
+| H1 | List-based STAT data editor | DONE | apps/statistics.js, ui/controller.js | tests/apps/statistics.test.js |
+| H2 | Frequency column support | DONE | apps/statistics.js, ui/controller.js | tests/apps/statistics.test.js |
+| H3 | 1-variable statistics (mean, sums, σ, s, min, max, quartiles, median) | DONE | apps/statistics.js, ui/controller.js | tests/apps/statistics.test.js |
+| H4 | 2-variable statistics | DONE | apps/statistics.js, ui/controller.js | tests/apps/statistics.test.js |
+| H5 | Regression: linear | DONE | apps/statistics.js, ui/controller.js | tests/apps/statistics.test.js |
+| H6 | Regression: quadratic | DONE | apps/statistics.js, ui/controller.js | tests/apps/statistics.test.js |
+| H7 | Regression: cubic | DONE | apps/statistics.js, ui/controller.js | tests/apps/statistics.test.js |
+| H8 | Regression: logarithmic | DONE | apps/statistics.js, ui/controller.js | tests/apps/statistics.test.js |
+| H9 | Regression: exponential | DONE | apps/statistics.js, ui/controller.js | tests/apps/statistics.test.js |
+| H10 | Regression: power | DONE | apps/statistics.js, ui/controller.js | tests/apps/statistics.test.js |
+| H11 | Regression: inverse | DONE | apps/statistics.js, ui/controller.js | tests/apps/statistics.test.js |
+| H12 | Correlation coefficient and prediction of x / y | DONE | apps/statistics.js, ui/controller.js | tests/apps/statistics.test.js |
+| H13 | Normal distribution (pdf, cdf, inverse) | DONE | apps/statistics.js, ui/controller.js | tests/apps/statistics.test.js |
+| H14 | Binomial distribution | DONE | apps/statistics.js, ui/controller.js | tests/apps/statistics.test.js |
+| H15 | Poisson distribution | DONE | apps/statistics.js, ui/controller.js | tests/apps/statistics.test.js |
+| H16 | Other distributions available on the real device | DONE | apps/statistics.js, ui/controller.js | tests/apps/statistics.test.js |
+| H17 | Statistical plots: histogram, scatter, box plot | DONE | apps/statistics.js, ui/controller.js | tests/apps/statistics.test.js |
 
 ## I. Spreadsheet app
 
