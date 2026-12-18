@@ -1134,8 +1134,8 @@ function formatNumber(x) {
   const abs = Math.abs(x);
   if (abs >= 1e10 || abs < 1e-9) {
     const exp = x.toExponential(9);
-    let [mant, e] = exp.split("e");
-    mant = parseFloat(mant).toString();
+    const [mantRaw, e] = exp.split("e");
+    const mant = parseFloat(mantRaw).toString();
     const expNum = parseInt(e, 10);
     return `${mant}×10<sup>${expNum}</sup>`;
   }
