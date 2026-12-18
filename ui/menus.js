@@ -158,8 +158,34 @@
       cat: "CONV",
     }));
 
+    const matrixItems = [
+      { label: "MatA", insert: "MatA", hint: "Matrix A", cat: "FUNC" },
+      { label: "MatB", insert: "MatB", hint: "Matrix B", cat: "FUNC" },
+      { label: "MatC", insert: "MatC", hint: "Matrix C", cat: "FUNC" },
+      { label: "MatD", insert: "MatD", hint: "Matrix D", cat: "FUNC" },
+      { label: "MatAns", insert: "MatAns", hint: "Last matrix", cat: "FUNC" },
+      { label: "Det(Mat)", insert: "Det(", hint: "Determinant", cat: "FUNC" },
+      { label: "Trn(Mat)", insert: "Trn(", hint: "Transpose", cat: "FUNC" },
+      { label: "Identity(n)", insert: "Identity(", hint: "Identity matrix", cat: "FUNC" },
+    ];
+
+    const vectorItems = [
+      { label: "VctA", insert: "VctA", hint: "Vector A", cat: "FUNC" },
+      { label: "VctB", insert: "VctB", hint: "Vector B", cat: "FUNC" },
+      { label: "VctC", insert: "VctC", hint: "Vector C", cat: "FUNC" },
+      { label: "VctD", insert: "VctD", hint: "Vector D", cat: "FUNC" },
+      { label: "VctAns", insert: "VctAns", hint: "Last vector", cat: "FUNC" },
+      { label: "Dot(u, v)", insert: "Dot(", hint: "Dot product", cat: "FUNC" },
+      { label: "Cross(u, v)", insert: "Cross(", hint: "Cross product", cat: "FUNC" },
+      { label: "Angle(u, v)", insert: "Angle(", hint: "Angle between vectors", cat: "FUNC" },
+      { label: "UnitV(u)", insert: "UnitV(", hint: "Unit vector", cat: "FUNC" },
+      { label: "Abs(u)", insert: "Abs(", hint: "Vector norm", cat: "FUNC" },
+    ];
+
     let all;
     if (app === "BASE-N") all = [...baseNItems, ...baseFuncs.slice(0, 3)];
+    else if (app === "MATRIX") all = matrixItems;
+    else if (app === "VECTOR") all = vectorItems;
     else if (app === "CMPLX") all = [...cmplxItems, ...baseFuncs, ...constItems];
     else all = [...baseFuncs, ...cmplxItems.slice(2), ...constItems, ...convItems];
 

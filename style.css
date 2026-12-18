@@ -709,6 +709,25 @@ body {
   color: var(--lcd-ink-3);
 }
 
+.mat-grid {
+  display: inline-grid;
+  gap: 2px 6px;
+  padding: 2px 6px;
+  border-left: 1.5px solid var(--lcd-ink-3);
+  border-right: 1.5px solid var(--lcd-ink-3);
+  margin-top: 3px;
+  font-size: 10px;
+}
+.mat-cell {
+  text-align: right;
+  padding: 1px 4px;
+  border-radius: 2px;
+}
+.mat-cell.active {
+  background: var(--lcd-ink-4);
+  color: var(--screen-bg-1);
+}
+
 /* ---------------------------------------------------------------------
    Keypad (5-column CW Squircle Layout)
    --------------------------------------------------------------------- */

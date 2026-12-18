@@ -6,7 +6,7 @@ How to use this file:
 - Fill in the **Module** (file/folder) and **Test** (test name/file) columns when you finish an item.
 - Keep this file updated continuously; it is the progress record that lets any session resume.
 
-Progress summary (update as you go): `73 / 167 done`
+Progress summary (update as you go): `86 / 167 done`
 
 ---
 
@@ -107,19 +107,19 @@ Progress summary (update as you go): `73 / 167 done`
 
 | ID | Feature | Status | Module | Test |
 |---|---|---|---|---|
-| E1 | Base-N: Bin / Oct / Dec / Hex conversion and arithmetic | TODO | | |
-| E2 | Base-N negative numbers (two's complement) | TODO | | |
-| E3 | Logical operators: AND, OR, XOR, XNOR, NOT, NEG | TODO | | |
-| E4 | Complex numbers: arithmetic (a+bi) | TODO | | |
-| E5 | Complex numbers: polar form and conversion | TODO | | |
-| E6 | Complex numbers: conjugate, abs, arg, Re, Im, powers/roots | TODO | | |
-| E7 | Matrix: define and edit matrices | TODO | | |
-| E8 | Matrix: add, subtract, multiply, scalar multiply | TODO | | |
-| E9 | Matrix: determinant, transpose, inverse, identity | TODO | | |
-| E10 | Vector: define and edit vectors | TODO | | |
-| E11 | Vector: add, subtract, scalar multiply | TODO | | |
-| E12 | Vector: dot product, cross product, norm, angle, unit vector | TODO | | |
-| E13 | Inequality calculations (solution ranges) | TODO | | |
+| E1 | Base-N: Bin / Oct / Dec / Hex conversion and arithmetic | DONE | engine/numbers/basen.js, ui/controller.js | tests/apps/calculate_adv.test.js |
+| E2 | Base-N negative numbers (two's complement) | DONE | engine/numbers/basen.js, ui/controller.js | tests/apps/calculate_adv.test.js |
+| E3 | Logical operators: AND, OR, XOR, XNOR, NOT, NEG | DONE | engine/numbers/basen.js, ui/controller.js | tests/apps/calculate_adv.test.js |
+| E4 | Complex numbers: arithmetic (a+bi) | DONE | engine/numbers/complex.js, ui/controller.js | tests/apps/calculate_adv.test.js |
+| E5 | Complex numbers: polar form and conversion | DONE | engine/numbers/complex.js, ui/controller.js | tests/apps/calculate_adv.test.js |
+| E6 | Complex numbers: conjugate, abs, arg, Re, Im, powers/roots | DONE | engine/numbers/complex.js, ui/controller.js | tests/apps/calculate_adv.test.js |
+| E7 | Matrix: define and edit matrices | DONE | apps/matrix.js, ui/controller.js | tests/apps/calculate_adv.test.js |
+| E8 | Matrix: add, subtract, multiply, scalar multiply | DONE | apps/matrix.js, ui/controller.js | tests/apps/calculate_adv.test.js |
+| E9 | Matrix: determinant, transpose, inverse, identity | DONE | apps/matrix.js, ui/controller.js | tests/apps/calculate_adv.test.js |
+| E10 | Vector: define and edit vectors | DONE | apps/vector.js, ui/controller.js | tests/apps/calculate_adv.test.js |
+| E11 | Vector: add, subtract, scalar multiply | DONE | apps/vector.js, ui/controller.js | tests/apps/calculate_adv.test.js |
+| E12 | Vector: dot product, cross product, norm, angle, unit vector | DONE | apps/vector.js, ui/controller.js | tests/apps/calculate_adv.test.js |
+| E13 | Inequality calculations (solution ranges) | DONE | apps/inequality.js, ui/controller.js | tests/apps/calculate_adv.test.js |
 
 ## F. Equation / Func app
 

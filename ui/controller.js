@@ -91,6 +91,12 @@
 
     ratio: global.AppRatio ? global.AppRatio.createRatioState() : { fields: ["3", "4", "6", "x"], activeField: 0, resultText: "x = 8", error: "" },
 
+    matrix: global.AppMatrix ? global.AppMatrix.createMatrixState() : {},
+
+    vector: global.AppVector ? global.AppVector.createVectorState() : {},
+
+    ineq: global.AppInequality ? global.AppInequality.createInequalityState() : {},
+
     baseN: { base: 10, expr: "0", value: 0, error: "" },
 
     eqn: {
@@ -696,7 +702,143 @@
       return true;
     }
 
-    if (["MATRIX", "VECTOR", "INEQ", "SHEET", "MATHBOX", "GRAPH", "AUTH"].includes(state.app)) {
+    if (state.app === "MATRIX") {
+      el.lcdOverlay.hidden = false;
+      el.screenMain.style.display = "none";
+      const ms = state.matrix;
+      const renderMatGrid = (m, interactive = false) => `
+        <div class="mat-grid" style="grid-template-columns:repeat(${m.cols}, auto)">
+          ${m.data.map((row, r) => row.map((v, c) => {
+            const act = interactive && ms.editRow === r && ms.editCol === c;
+            const txt = act && ms.editInput !== "" ? ms.editInput : formatPlainNumber(v);
+            return `<span class="mat-cell ${act ? "active" : ""}" ${interactive ? `data-mc="${r},${c}"` : ""}>${Core.escapeHtml(txt)}</span>`;
+          }).join("")).join("")}
+        </div>`;
+      if (ms.view === "EDIT") {
+        const m = ms.mats[ms.editName];
+        el.lcdOverlay.innerHTML = `
+          <div class="lcd-title"><span>MATRIX EDIT: ${ms.editName} (${m.rows}×${m.cols})</span><span class="lcd-hint">Arrows • EXE set</span></div>
+          <div class="eqn-tabs">
+            ${["MatA", "MatB", "MatC", "MatD"].map((nm) => `<button type="button" class="eqn-tab ${ms.editName === nm ? "active" : ""}" data-mat-pick="${nm}">${nm}</button>`).join("")}
+            <button type="button" class="eqn-tab" data-mat-view="CALC">Calc</button>
+          </div>
+          ${renderMatGrid(m, true)}`;
+      } else {
+        let resHtml = `<div class="lcd-hint">Enter expr (e.g. MatA×MatB, Det(MatA)) &amp; EXE</div>`;
+        if (ms.error) resHtml = `<div class="error">${Core.escapeHtml(ms.error)}</div>`;
+        else if (ms.result !== null) {
+          resHtml = global.AppMatrix.isMatrix(ms.result)
+            ? renderMatGrid(ms.result, false)
+            : `<div class="eqn-solutions">= ${Core.escapeHtml(formatPlainNumber(ms.result))}</div>`;
+        }
+        el.lcdOverlay.innerHTML = `
+          <div class="lcd-title"><span>MATRIX CALC</span><span class="lcd-hint">CATLG funcs • EXE</span></div>
+          <div class="eqn-tabs">
+            <button type="button" class="eqn-tab active" data-mat-view="CALC">Calc</button>
+            <button type="button" class="eqn-tab" data-mat-view="EDIT">Edit</button>
+          </div>
+          <div class="eqn-field active" style="width:100%">${Core.escapeHtml(ms.expr || "_")}</div>
+          ${resHtml}`;
+      }
+      el.lcdOverlay.querySelectorAll("[data-mat-view]").forEach((b) => {
+        b.addEventListener("click", () => { ms.view = b.dataset.matView; render(); });
+      });
+      el.lcdOverlay.querySelectorAll("[data-mat-pick]").forEach((b) => {
+        b.addEventListener("click", () => { ms.editName = b.dataset.matPick; ms.editRow = 0; ms.editCol = 0; ms.editInput = ""; render(); });
+      });
+      el.lcdOverlay.querySelectorAll("[data-mc]").forEach((cell) => {
+        cell.addEventListener("click", () => {
+          const [r, c] = cell.dataset.mc.split(",").map(Number);
+          ms.editRow = r; ms.editCol = c; ms.editInput = ""; render();
+        });
+      });
+      return true;
+    }
+
+    if (state.app === "VECTOR") {
+      el.lcdOverlay.hidden = false;
+      el.screenMain.style.display = "none";
+      const vs = state.vector;
+      if (vs.view === "EDIT") {
+        const v = vs.vcts[vs.editName];
+        el.lcdOverlay.innerHTML = `
+          <div class="lcd-title"><span>VECTOR EDIT: ${vs.editName} (${v.dim}D)</span><span class="lcd-hint">◀▶ • EXE set</span></div>
+          <div class="eqn-tabs">
+            ${["VctA", "VctB", "VctC", "VctD"].map((nm) => `<button type="button" class="eqn-tab ${vs.editName === nm ? "active" : ""}" data-vct-pick="${nm}">${nm}</button>`).join("")}
+            <button type="button" class="eqn-tab" data-vct-view="CALC">Calc</button>
+          </div>
+          <div class="eqn-fields">
+            ${v.data.map((val, idx) => {
+              const txt = vs.editIdx === idx && vs.editInput !== "" ? vs.editInput : formatPlainNumber(val);
+              return `<span class="eqn-field ${vs.editIdx === idx ? "active" : ""}" data-vc="${idx}"><strong>${["x", "y", "z"][idx]}=</strong>${Core.escapeHtml(txt)}</span>`;
+            }).join("")}
+          </div>`;
+      } else {
+        let resHtml = `<div class="lcd-hint">Enter expr (Dot, Cross, Angle, UnitV) &amp; EXE</div>`;
+        if (vs.error) resHtml = `<div class="error">${Core.escapeHtml(vs.error)}</div>`;
+        else if (vs.result !== null) {
+          resHtml = global.AppVector.isVector(vs.result)
+            ? `<div class="eqn-solutions">[${vs.result.data.map((n) => Core.escapeHtml(formatPlainNumber(n))).join(", ")}]</div>`
+            : `<div class="eqn-solutions">= ${Core.escapeHtml(formatPlainNumber(vs.result))}</div>`;
+        }
+        el.lcdOverlay.innerHTML = `
+          <div class="lcd-title"><span>VECTOR CALC</span><span class="lcd-hint">CATLG funcs • EXE</span></div>
+          <div class="eqn-tabs">
+            <button type="button" class="eqn-tab active" data-vct-view="CALC">Calc</button>
+            <button type="button" class="eqn-tab" data-vct-view="EDIT">Edit</button>
+          </div>
+          <div class="eqn-field active" style="width:100%">${Core.escapeHtml(vs.expr || "_")}</div>
+          ${resHtml}`;
+      }
+      el.lcdOverlay.querySelectorAll("[data-vct-view]").forEach((b) => {
+        b.addEventListener("click", () => { vs.view = b.dataset.vctView; render(); });
+      });
+      el.lcdOverlay.querySelectorAll("[data-vct-pick]").forEach((b) => {
+        b.addEventListener("click", () => { vs.editName = b.dataset.vctPick; vs.editIdx = 0; vs.editInput = ""; render(); });
+      });
+      el.lcdOverlay.querySelectorAll("[data-vc]").forEach((cell) => {
+        cell.addEventListener("click", () => { vs.editIdx = Number(cell.dataset.vc); vs.editInput = ""; render(); });
+      });
+      return true;
+    }
+
+    if (state.app === "INEQ") {
+      el.lcdOverlay.hidden = false;
+      el.screenMain.style.display = "none";
+      const iq = state.ineq;
+      const deg = iq.degree;
+      const labels = deg === 2 ? ["a", "b", "c"] : deg === 3 ? ["a", "b", "c", "d"] : ["a", "b", "c", "d", "e"];
+      const opDisp = iq.op === ">=" ? "≥" : iq.op === "<=" ? "≤" : iq.op;
+      el.lcdOverlay.innerHTML = `
+        <div class="lcd-title"><span>INEQUALITY (deg ${deg}, P(x) ${opDisp} 0)</span><span class="lcd-hint">◀▶ • EXE solve</span></div>
+        <div class="eqn-tabs">
+          ${[2, 3, 4].map((d) => `<button type="button" class="eqn-tab ${iq.degree === d ? "active" : ""}" data-iq-deg="${d}">deg ${d}</button>`).join("")}
+          ${[[">", ">"], ["<", "<"], [">=", "≥"], ["<=", "≤"]].map(([o, sym]) => `<button type="button" class="eqn-tab ${iq.op === o ? "active" : ""}" data-iq-op="${o}">${sym}0</button>`).join("")}
+        </div>
+        <div class="eqn-fields">
+          ${labels.map((nm, idx) => `<span class="eqn-field ${iq.activeField === idx ? "active" : ""}" data-iq-idx="${idx}"><strong>${nm}=</strong>${Core.escapeHtml(iq.fields[idx] || "0")}</span>`).join("")}
+        </div>
+        <div class="eqn-solutions">
+          ${iq.error ? `<div class="error">${Core.escapeHtml(iq.error)}</div>` : `<div>${Core.escapeHtml(iq.resultText)}</div>`}
+        </div>`;
+      el.lcdOverlay.querySelectorAll("[data-iq-deg]").forEach((b) => {
+        b.addEventListener("click", () => {
+          iq.degree = Number(b.dataset.iqDeg);
+          iq.fields = iq.degree === 2 ? ["1", "-3", "2"] : iq.degree === 3 ? ["1", "-6", "11", "-6"] : ["1", "0", "-5", "0", "4"];
+          iq.activeField = 0;
+          solveIneqUI();
+        });
+      });
+      el.lcdOverlay.querySelectorAll("[data-iq-op]").forEach((b) => {
+        b.addEventListener("click", () => { iq.op = b.dataset.iqOp; solveIneqUI(); });
+      });
+      el.lcdOverlay.querySelectorAll("[data-iq-idx]").forEach((f) => {
+        f.addEventListener("click", () => { iq.activeField = Number(f.dataset.iqIdx); render(); });
+      });
+      return true;
+    }
+
+    if (["SHEET", "MATHBOX", "GRAPH", "AUTH"].includes(state.app)) {
       el.lcdOverlay.hidden = false;
       el.screenMain.style.display = "none";
       el.lcdOverlay.innerHTML = `
@@ -1111,6 +1253,12 @@
 
     if (state.app === "TABLE") {
       insertIntoTableField(item.insert);
+    } else if (state.app === "BASE-N") {
+      state.baseN.expr = state.baseN.expr === "0" ? item.insert.trimStart() : state.baseN.expr + item.insert;
+    } else if (state.app === "MATRIX" && state.matrix.view === "CALC") {
+      state.matrix.expr += item.insert;
+    } else if (state.app === "VECTOR" && state.vector.view === "CALC") {
+      state.vector.expr += item.insert;
     } else {
       startFreshIfNeeded(false);
       if (item.template) {
@@ -1121,6 +1269,47 @@
         editor.insertText(item.insert);
       }
       syncExprSnapshot();
+    }
+    render();
+  }
+
+  function solveIneqUI() {
+    const iq = state.ineq;
+    try {
+      const coeffs = iq.fields.map((s) => Core.evaluateReal(s || "0", ctx()).value);
+      const res = global.AppInequality.solvePolynomialInequality(coeffs, iq.op, settingsStore.get());
+      iq.resultText = res.text;
+      iq.error = "";
+    } catch (e) {
+      iq.error = e.message || "Math ERROR";
+    }
+    render();
+  }
+
+  function evaluateMatrixUI() {
+    const ms = state.matrix;
+    try {
+      const res = global.AppMatrix.evaluateMatrixExpr(ms.expr, ms.mats, ctx());
+      ms.result = res;
+      ms.error = "";
+      if (global.AppMatrix.isMatrix(res)) ms.mats.MatAns = global.AppMatrix.cloneMatrix(res);
+    } catch (e) {
+      ms.error = e.message || "Math ERROR";
+      ms.result = null;
+    }
+    render();
+  }
+
+  function evaluateVectorUI() {
+    const vs = state.vector;
+    try {
+      const res = global.AppVector.evaluateVectorExpr(vs.expr, vs.vcts, ctx());
+      vs.result = res;
+      vs.error = "";
+      if (global.AppVector.isVector(res)) vs.vcts.VctAns = global.AppVector.cloneVector(res);
+    } catch (e) {
+      vs.error = e.message || "Math ERROR";
+      vs.result = null;
     }
     render();
   }
@@ -1148,7 +1337,13 @@
     const upper = ch.toUpperCase();
     if (state.baseN.expr === "0" && upper !== "-") state.baseN.expr = upper;
     else state.baseN.expr += upper;
-    evaluateBaseN();
+    // Live-convert single literals immediately while allowing full expressions on EXE
+    try {
+      const v = Core.evaluateBaseN(state.baseN.expr, state.baseN.base, { ...state.vars, Ans: state.ans, M: state.memory });
+      state.baseN.value = v;
+      state.baseN.error = "";
+    } catch (_) {}
+    render();
   }
 
   /* ---- EQN helpers (temporary until Phase 5 moves to /apps/equation.js) ---- */
@@ -1567,15 +1762,98 @@
     }
 
     // App-specific routing
-    if (state.app === "BASE-N" && !["shift", "alpha", "home", "ac", "del", "sd", "historytoggle", "varstoggle", "helptoggle"].includes(action)) {
+    if (state.app === "BASE-N" && !["shift", "alpha", "home", "catalog", "ac", "del", "sd", "historytoggle", "varstoggle", "helptoggle"].includes(action)) {
       if (action === "digit") { inputBaseNChar(payload); return; }
       if (state.baseN.base === 16 && ["recip", "pow2", "sqrt", "pow", "log", "hyp"].includes(action)) {
         const hexMap = { recip: "A", pow2: "B", sqrt: "C", pow: "D", log: "E", hyp: "F" };
         inputBaseNChar(hexMap[action]);
         return;
       }
-      if (action === "sub") { inputBaseNChar("-"); return; }
+      if (action === "add" || action === "sub" || action === "mul" || action === "div" || action === "lparen" || action === "rparen") {
+        const opMap = { add: "+", sub: "-", mul: "*", div: "/", lparen: "(", rparen: ")" };
+        if (state.baseN.expr === "0" && action === "sub") state.baseN.expr = "-";
+        else state.baseN.expr += opMap[action];
+        render();
+        return;
+      }
       if (action === "equals") { evaluateBaseN(); return; }
+    }
+
+    if (state.app === "MATRIX" && !["shift", "alpha", "home", "catalog", "ac", "historytoggle", "varstoggle", "helptoggle"].includes(action)) {
+      const ms = state.matrix;
+      if (ms.view === "EDIT") {
+        const m = ms.mats[ms.editName];
+        if (action === "left") { ms.editCol = (ms.editCol + m.cols - 1) % m.cols; ms.editInput = ""; render(); return; }
+        if (action === "right") { ms.editCol = (ms.editCol + 1) % m.cols; ms.editInput = ""; render(); return; }
+        if (action === "up") { ms.editRow = (ms.editRow + m.rows - 1) % m.rows; ms.editInput = ""; render(); return; }
+        if (action === "down") { ms.editRow = (ms.editRow + 1) % m.rows; ms.editInput = ""; render(); return; }
+        if (action === "del") { ms.editInput = ms.editInput.slice(0, -1); render(); return; }
+        if (action === "digit" || action === "dot" || action === "sub") {
+          ms.editInput += action === "digit" ? payload : action === "dot" ? "." : "-";
+          render();
+          return;
+        }
+        if (action === "equals") {
+          if (ms.editInput !== "") {
+            try { m.data[ms.editRow][ms.editCol] = Core.evaluateReal(ms.editInput, ctx()).value; } catch (_) {}
+            ms.editInput = "";
+          }
+          ms.editCol = (ms.editCol + 1) % m.cols;
+          if (ms.editCol === 0) ms.editRow = (ms.editRow + 1) % m.rows;
+          render();
+          return;
+        }
+      } else {
+        if (action === "del") { ms.expr = ms.expr.slice(0, -1); render(); return; }
+        if (action === "equals") { evaluateMatrixUI(); return; }
+        const opMap = { add: "+", sub: "-", mul: "×", div: "÷", lparen: "(", rparen: ")", pow: "^", recip: "^(-1)" };
+        if (action === "digit" || action === "dot") { ms.expr += action === "digit" ? payload : "."; render(); return; }
+        if (action in opMap) { ms.expr += opMap[action]; render(); return; }
+      }
+    }
+
+    if (state.app === "VECTOR" && !["shift", "alpha", "home", "catalog", "ac", "historytoggle", "varstoggle", "helptoggle"].includes(action)) {
+      const vs = state.vector;
+      if (vs.view === "EDIT") {
+        const v = vs.vcts[vs.editName];
+        if (action === "left") { vs.editIdx = (vs.editIdx + v.dim - 1) % v.dim; vs.editInput = ""; render(); return; }
+        if (action === "right") { vs.editIdx = (vs.editIdx + 1) % v.dim; vs.editInput = ""; render(); return; }
+        if (action === "del") { vs.editInput = vs.editInput.slice(0, -1); render(); return; }
+        if (action === "digit" || action === "dot" || action === "sub") {
+          vs.editInput += action === "digit" ? payload : action === "dot" ? "." : "-";
+          render();
+          return;
+        }
+        if (action === "equals") {
+          if (vs.editInput !== "") {
+            try { v.data[vs.editIdx] = Core.evaluateReal(vs.editInput, ctx()).value; } catch (_) {}
+            vs.editInput = "";
+          }
+          vs.editIdx = (vs.editIdx + 1) % v.dim;
+          render();
+          return;
+        }
+      } else {
+        if (action === "del") { vs.expr = vs.expr.slice(0, -1); render(); return; }
+        if (action === "equals") { evaluateVectorUI(); return; }
+        const opMap = { add: "+", sub: "-", mul: "×", div: "÷", lparen: "(", rparen: ")" };
+        if (action === "digit" || action === "dot") { vs.expr += action === "digit" ? payload : "."; render(); return; }
+        if (action in opMap) { vs.expr += opMap[action]; render(); return; }
+      }
+    }
+
+    if (state.app === "INEQ" && !["shift", "alpha", "home", "ac", "historytoggle", "varstoggle", "helptoggle"].includes(action)) {
+      const iq = state.ineq;
+      const len = iq.fields.length;
+      if (action === "left") { iq.activeField = (iq.activeField + len - 1) % len; render(); return; }
+      if (action === "right") { iq.activeField = (iq.activeField + 1) % len; render(); return; }
+      if (action === "del") { iq.fields[iq.activeField] = (iq.fields[iq.activeField] || "").slice(0, -1); render(); return; }
+      if (action === "digit" || action === "dot" || action === "sub") {
+        iq.fields[iq.activeField] = (iq.fields[iq.activeField] || "") + (action === "digit" ? payload : action === "dot" ? "." : "-");
+        render();
+        return;
+      }
+      if (action === "equals") { solveIneqUI(); return; }
     }
 
     if (state.app === "EQN" && !["shift", "alpha", "home", "ac", "historytoggle", "varstoggle", "helptoggle"].includes(action)) {
@@ -2297,6 +2575,39 @@
         if (idx >= 0) switchApp(HOME_APPS[idx].id);
       }
       return;
+    }
+
+    if (k === "." || k === "-") {
+      if (state.app === "MATRIX" || state.app === "VECTOR") {
+        const tgt = state.app === "MATRIX" ? state.matrix : state.vector;
+        if (tgt.view === "EDIT") tgt.editInput += k;
+        else tgt.expr += k;
+        render();
+        return;
+      }
+      if (state.app === "INEQ") { handleAction(k === "." ? "dot" : "sub"); return; }
+    }
+
+    if (state.app === "BASE-N" && !state.overlay) {
+      if (["+", "-", "*", "/", "(", ")", " ", "#"].includes(k)) {
+        state.baseN.expr = state.baseN.expr === "0" && k === "-" ? "-" : state.baseN.expr + k;
+        render();
+        return;
+      }
+      if (/^[a-zA-Z]$/.test(k) && (state.baseN.base !== 16 || !/^[a-fA-F]$/.test(k))) {
+        state.baseN.expr = state.baseN.expr === "0" ? k.toUpperCase() : state.baseN.expr + k.toUpperCase();
+        render();
+        return;
+      }
+    }
+
+    if ((state.app === "MATRIX" || state.app === "VECTOR") && !state.overlay) {
+      const tgt = state.app === "MATRIX" ? state.matrix : state.vector;
+      if (tgt.view === "CALC" && k.length === 1 && /^[a-zA-Z0-9.+\-*/^(),]$/.test(k)) {
+        tgt.expr += k;
+        render();
+        return;
+      }
     }
 
     if (k === ".") { flashAction("dot"); if (state.app === "EQN" || state.app === "STAT") { handleAction("dot"); } else if (state.app === "TABLE") { insertIntoTableField("."); render(); } else if (state.app !== "BASE-N") { startFreshIfNeeded(false); editor.insertChar("."); syncExprSnapshot(); state.shiftActive = false; render(); } return; }
