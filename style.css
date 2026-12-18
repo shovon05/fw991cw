@@ -1208,6 +1208,35 @@ kbd {
   gap: 6px;
 }
 
+.qr-svg-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 10px;
+  border: 1px solid #353740;
+}
+
+.auth-sim-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.auth-sim-meta {
+  font-size: 9.5px;
+  line-height: 1.35;
+}
+
+.auth-sim-qr svg {
+  width: 68px;
+  height: 68px;
+  border-radius: 4px;
+  display: block;
+}
+
 /* ---------------------------------------------------------------------
    Footer Disclaimer & Responsive Rules
    --------------------------------------------------------------------- */

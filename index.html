@@ -30,6 +30,7 @@
       <div class="top-tools">
         <button class="tool-btn" id="powerToggle" type="button" title="Simulate Power Off / Wake" aria-label="Toggle standby power">⏻</button>
         <button class="tool-btn" id="graphToggle" type="button" title="Graph Plotter (On-Screen)" aria-label="Toggle graph panel">📈</button>
+        <button class="tool-btn" id="qrToggle" type="button" title="QR Code Share / Web View" aria-label="Toggle QR panel">⌗</button>
         <button class="tool-btn" id="varsToggle" type="button" title="Variables &amp; Memory (A–F, x, y, M)" aria-label="Toggle variables panel">x</button>
         <button class="tool-btn" id="historyToggle" type="button" title="Calculation history (↑ / ↓)" aria-label="Toggle calculation history">⏱</button>
         <button class="tool-btn" id="helpToggle" type="button" title="Keyboard shortcuts (?)" aria-label="Toggle keyboard shortcuts">?</button>
@@ -302,6 +303,23 @@
     </div>
   </aside>
 
+  <aside class="side-drawer" id="qrPanel" aria-label="QR Code Export">
+    <div class="drawer-header">
+      <span>QR Web Share</span>
+      <div class="drawer-actions">
+        <button class="drawer-btn" id="qrRefreshBtn" type="button">Refresh</button>
+        <button class="drawer-btn" id="qrCopyBtn" type="button">Copy URL</button>
+        <button class="drawer-close" type="button" data-close-drawer="qrPanel" aria-label="Close QR panel">✕</button>
+      </div>
+    </div>
+    <p class="drawer-hint">Scan or open the URL hash to reproduce the current expression, table, statistics, or graph in a browser.</p>
+    <div class="qr-svg-wrap" id="qrSvgWrap"></div>
+    <input class="graph-expr-inp" id="qrUrlText" type="text" readonly aria-label="QR Share URL">
+    <div class="drawer-actions">
+      <button class="drawer-btn" id="qrOpenHashBtn" type="button">Load QR Hash Preview</button>
+    </div>
+  </aside>
+
   <aside class="side-drawer" id="helpPanel" aria-label="Keyboard Shortcuts">
     <div class="drawer-header">
       <span>Keyboard Shortcuts</span>
@@ -381,6 +399,7 @@
 <script src="graph/analyzer.js"></script>
 <script src="graph/renderer.js"></script>
 <script src="ui/graph_ui.js"></script>
+<script src="ui/qrcode.js"></script>
 <script src="ui/editor2d.js"></script>
 <script src="ui/menus.js"></script>
 <script src="ui/controller.js"></script>

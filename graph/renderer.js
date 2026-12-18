@@ -56,7 +56,9 @@
    */
   function renderToCanvas(canvas, graphState, calcCtx = {}, statData = null) {
     if (!canvas || !canvas.getContext) return;
-    const ctx2d = canvas.getContext("2d");
+    let ctx2d = null;
+    try { ctx2d = canvas.getContext("2d"); } catch (_) { return; }
+    if (!ctx2d) return;
     const w = canvas.width;
     const h = canvas.height;
     const win = graphState.window;

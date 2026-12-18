@@ -1,165 +1,93 @@
 # 🧮 fw991cw
 
-> A modern, browser-based scientific calculator recreating the workflow and capabilities of the **Casio fx-991CW ClassWiz** scientific calculator.
+> A full-fidelity, offline-capable web software recreation of the **fx-991CW** scientific calculator — featuring exact rational/symbolic math, 2D Natural Textbook Display, all 15 HOME apps, an interactive on-screen Graph Plotter, and offline QR sharing.
 
-[![GitHub Pages](https://img.shields.io/badge/Demo-Live-success)](https://shovon05.github.io/fw991cw/)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![JavaScript](https://img.shields.io/badge/JavaScript-ES2025-yellow.svg)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
-[![HTML5](https://img.shields.io/badge/HTML5-E34F26.svg?logo=html5&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/HTML)
-[![CSS3](https://img.shields.io/badge/CSS3-1572B6.svg?logo=css3&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/CSS)
-[![Tests](https://img.shields.io/badge/Tests-45%2F45%20Passing-brightgreen.svg)](tests/engine.test.js)
-
----
-
-## 🌐 Live Demo
-
-Try the fully functional web calculator directly in your browser:
-
-👉 **[https://shovon05.github.io/fw991cw/](https://shovon05.github.io/fw991cw/)**
+[![JavaScript](https://img.shields.io/badge/JavaScript-Vanilla%20UMD-yellow.svg)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
+[![Tests](https://img.shields.io/badge/Tests-45%2B47%20Passing-brightgreen.svg)](package.json)
+[![Lint](https://img.shields.io/badge/ESLint-0%20Errors-brightgreen.svg)](eslint.config.mjs)
 
 ---
 
 ## Overview
 
-**fw991cw** is an open-source, highly responsive scientific calculator built from scratch in vanilla **HTML5, CSS3, and modern JavaScript (ES2025)**. It meticulously mirrors both the hardware layout and the mathematical workflow of the Casio fx-991CW ClassWiz series:
+**fw991cw** separates a pure mathematical computation engine (`engine/`, `apps/`, `graph/`) from a modular browser UI (`ui/`, `index.html`, `style.css`) with zero build steps and zero external CDN dependencies:
 
-- **No backend, no framework, no CDN dependencies**: Runs 100% offline-first inside any modern browser.
-- **Custom Tokenizer & Recursive-Descent Parser**: Evaluates mathematical expressions accurately with proper operator precedence, right-associative powers, and implicit multiplication without relying on `eval()`.
-- **First-Class Keyboard Integration**: Full physical keyboard support with tactile visual feedback, smart atomic deletion, history replay, and clipboard copy/paste.
-- **Multiple Application Modes (HOME Menu)**: Supports standard calculations, complex numbers ($a+bi$ and $r\angle\theta$), Base-N arithmetic, polynomial and linear equation solving, function table generation, and 1-variable statistics.
-- **Exact & Format Display**: Cycle between standard decimal, stacked proper fraction, improper fraction, engineering notation ($10^{3k}$), sexagesimal degrees/minutes/seconds ($d^\circ m' s''$), and exact surds/$\pi$ multiples.
+- **Exact & High-Precision Engine**: `BigInt` exact rationals, 28-digit `BigDecimal`, symbolic surd/$\pi$ exact forms (`ExactValue`), 32-bit two's complement Base-N logic, exact rectangular/polar complex arithmetic, Gauss-Kronrod G7-K15 integration, Richardson-extrapolated derivatives, and Newton+bracketing `SOLVE`.
+- **Natural Textbook Display & 2D Editor (`ui/editor2d.js`)**: Structured 2D cursor navigation inside fractions, roots, exponents, absolute value, derivatives, integrals, and $\sum$, plus full UNDO/REDO history and error cursor jump.
+- **15 HOME Applications**:
+  1. **Calculate (`CALC`)** — Real arithmetic, exact fractions/surds/$\pi$, SI scientific constants (30), unit conversions (36), prime factorization, `Pol`/`Rec`, combinatorics, stored `f(x)`/`g(x)`, `SOLVE`.
+  2. **Complex (`CMPLX`)** — Exact rectangular $(a+bi)$ and polar $(r\angle\theta)$, `arg`, `conj`, `Re`, `Im`, $e^{i\theta}$, complex roots.
+  3. **Base-N (`BASE-N`)** — 32-bit signed `DEC`, `HEX`, `BIN`, `OCT` arithmetic + `AND`, `OR`, `XOR`, `XNOR`, `NOT`, `NEG`, and base prefixes (`d#`, `h#`, `b#`, `o#`).
+  4. **Equation (`EQN`)** — Exact/complex polynomial solver (degrees 2–4), exact rational linear systems ($2\times 2$ to $4\times 4$), numerical `Solver`, and `"→Graph"`.
+  5. **Table (`TABLE`)** — Tabulate $f(x)$ and $g(x)$, link stored `f/g` memory, export CSV, and `"→Graph"`.
+  6. **Statistics (`STAT`)** — Weighted `Freq` 1-var and 2-var stats, 7 regressions (linear, quadratic, cubic, logarithmic, exponential, power, inverse) with $r$/$R^2$/predictions, Normal/Binomial/Poisson/$t$/$\chi^2$ distributions, SVG histograms/scatter/boxplots, and `"→Graph"`.
+  7. **Matrix (`MATRIX`)** — Up to $4\times 4$ `MatA–MatD` & `MatAns`, arithmetic, transpose, exact `Determinant`, `Inverse`, `Identity`.
+  8. **Vector (`VECTOR`)** — 2D/3D `VctA–VctD` & `VctAns`, `Dot`, `Cross`, `Abs`, `Angle`, `UnitV`.
+  9. **Inequality (`INEQ`)** — Polynomial inequalities degrees 2–4 (`<`, `≤`, `>`, `≥`) with interval solutions.
+  10. **Ratio (`RATIO`)** — Solve $a:b = c:d$ proportions for `x`.
+  11. **Spreadsheet (`SHEET`)** — $5\times 45$ grid (170-item cap), `$A$1`/relative formulas, circular detection, fill down/right, `Sum`/`Mean`/`Min`/`Max` ranges, `f(x)`/`g(x)`, copy/paste.
+  12. **Math Box (`MATHBOX`)** — Adjustable dice roll and coin toss probability simulations with frequency tables and bar charts.
+  13. **Graph (`GRAPH`, extension beyond hardware)** — Offline canvas + SVG plotter supporting $y=f(x)$, parametric $x(t),y(t)$, polar $r(\theta)$, implicit $f(x,y)=g$, inequalities, piecewise `{cond: expr}`, stat scatter/regression overlays, asymptote discontinuity splitting, pan/zoom/trace, roots/extrema/y-int/intersections/tangent/integral shading, PNG & SVG export.
+  14. **Settings (`SETTINGS`)** — Angle unit (`DEG`/`RAD`/`GRAD`), `Fix`/`Sci`/`Norm1`/`Norm2`, SI ENG symbols, digit separators, Mixed/Improper fractions, Decimal mark, complex display, `f(x)`/`g(x)` display, auto power-off, memory reset.
+  15. **Verify Sim (`AUTH`)** — Clearly labeled educational simulation of the verification screen.
+- **Offline QR Web Share**: Generates a scannable ISO/IEC 18004 QR SVG encoding `#qr=<payload>` that reproduces the expression, table, statistics, or graph upon opening the URL.
 
----
-
-## Key Features
-
-### 1. Mathematics & Expression Engine
-- **Full Operator Precedence**: Correct evaluation of $-3^2 = -9$, $(-3)^2 = 9$, $2^3 = 8$.
-- **Right-Associative Powers**: $2^{3^2} = 2^9 = 512$.
-- **Implicit Multiplication**: $2(3+4) = 14$, $2\sin(30^\circ) = 1$, $3\pi$, $2\sqrt{2}$.
-- **Numerical Calculus**:
-  - Definite integration: $\int(f(x), a, b)$ via composite Simpson's rule.
-  - Derivative at a point: $\frac{d}{dx}(f(x), a)$ via 4-point central difference approximation.
-  - Summation: $\sum(f(x), a, b)$.
-- **Combinatorics & Number Theory**: $n\text{Cr}$, $n\text{Pr}$, $\gcd(a, b)$, $\text{lcm}(a, b)$, Euclidean remainder $a \bmod b$, integer/non-integer factorial ($x!$ with Lanczos Gamma extension).
-- **Coordinate Conversions**: Rectangular to polar $\text{Pol}(x, y) \to (r, \theta)$ and polar to rectangular $\text{Rec}(r, \theta) \to (x, y)$.
-
-### 2. Multi-App Mode System (HOME Menu)
-Press **HOME** (or `F4`) to switch between specialized calculation modules:
-1. **CALC (Calculate)**: Core scientific computation with live expression preview and cursor navigation.
-2. **CMPLX (Complex Numbers)**: Arithmetic with $i = \sqrt{-1}$, powers, rectangular ($a+bi$) and polar ($r\angle\theta$) conversions, Euler's formula $e^{i\pi}+1 = 0$, modulus, argument, and complex conjugates.
-3. **BASE-N**: Dec, Hex, Bin, and Octal conversions and operations with simultaneous radix display.
-4. **EQN (Equation Solver)**: Quadratic ($ax^2+bx+c=0$), cubic ($ax^3+bx^2+cx+d=0$), and simultaneous linear systems ($2\times 2$ and $3\times 3$).
-5. **TABLE**: Tabulates function values $f(x)$ and optional $g(x)$ across user-defined Start, End, and Step intervals.
-6. **STAT (Statistics)**: 1-variable statistical analysis ($n$, mean $\bar{x}$, $\sum x$, population standard deviation $\sigma_x$, sample standard deviation $s_x$, median, quartiles $Q_1 / Q_3$, and min/max).
-
-### 3. Display & Format Cycling (FORMAT / S⇔D)
-Click the **FORMAT** key (or press `f`) to cycle through display representations:
-- **DEC**: Standard floating-point / scientific notation.
-- **a b/c**: Stacked mixed fraction (or exact radicals such as $\frac{\sqrt{2}}{2}$ and $\pi$ multiples).
-- **d/c**: Improper fraction.
-- **ENG**: Engineering notation with powers of 10 divisible by 3.
-- **DMS**: Sexagesimal format ($12^\circ 30' 0''$).
-
-### 4. Variables & Memory
-- Standard accumulator memory: **M+**, **M−**, **MR**, **MC**.
-- Variables: **A**, **B**, **C**, **D**, **E**, **F**, **x**, **y**, **Ans**, and **PreAns**.
-- Slide-out companion panels for visual variable inspection, value insertion, and calculation history recall.
+See [docs/DIFFERENCES.md](docs/DIFFERENCES.md) for intentional deviations from Casio hardware.
 
 ---
 
-## ⌨️ Complete Keyboard Shortcuts
+## 🚀 How to Run
 
-Physical keyboard input is fully integrated with tactile button feedback:
+No build step is required. Open `index.html` directly or serve locally with any static HTTP server:
 
-| Key | Calculator Action | Note |
-|---|---|---|
-| `0` – `9`, `.` | Digits & decimal point | Standard entry |
-| `+`, `-`, `*`, `/`, `^` | Operators ($+$, $-$, $\times$, $\div$, $x^y$) | Automatic Ans continuation |
-| `Enter`, `=` | **EXE** (Evaluate) | Executes current expression |
-| `Backspace` | **DEL** | Smart deletion (deletes function tokens like `sin(` in 1 press) |
-| `Escape`, `Delete` | **AC** (All Clear) | Clears expression or closes open menus |
-| `←` / `→` | Cursor navigation | Move insert position |
-| `Home` / `End` | Cursor to start / end | Quick navigation |
-| `↑` / `↓` | History recall / Menu navigation | Replay past calculations |
-| `s` / `S` | $\sin$ / $\sin^{-1}$ | Lowercase = direct, Uppercase = SHIFT variant |
-| `c` / `C` | $\cos$ / $\cos^{-1}$ | Cosine & arccosine |
-| `t` / `T` | $\tan$ / $\tan^{-1}$ | Tangent & arctangent |
-| `h` | **hyp** | Toggles hyperbolic modifier ($\sinh$, $\cosh$, $\tanh$) |
-| `l` / `L` | $\log_{10}$ / $10^x$ | Common logarithm & power of 10 |
-| `n` / `N` | $\ln$ / $e^x$ | Natural logarithm & exponential |
-| `r` / `R` | $\sqrt{\phantom{x}}$ / $\sqrt[3]{\phantom{x}}$ | Square root & cube root |
-| `q` / `Q` | $x^2$ / $x^3$ | Square & cube power |
-| `i` / `I` | $x^{-1}$ (or imaginary unit $i$ in CMPLX) | Reciprocal / imaginary constant |
-| `p` / `e` | $\pi$ / Euler's $e$ | Mathematical constants |
-| `E` | $\times 10^x$ | Scientific exponent entry |
-| `a` | **Ans** | Last evaluated result |
-| `m` | **MODE** | Cycles angle unit (DEG $\to$ RAD $\to$ GRAD) |
-| `f` or `` ` `` | **FORMAT** (S⇔D) | Cycles Decimal / Fraction / ENG / DMS formats |
-| `\` | **ALPHA** | Activates letter variable layer |
-| `F2` | **SHIFT** | Toggles secondary function layer |
-| `F3` | **CATALOG** | Opens function and physical constants catalog |
-| `F4` | **HOME** | Opens application switcher |
-| `Ctrl+C` / `⌘+C` | Copy Result | Copies current numeric result to clipboard |
-| `Ctrl+V` / `⌘+V` | Paste Expression | Pastes and sanitizes clipboard text into calculator |
-| `?` or `F1` | Help | Toggles keyboard shortcut cheat sheet drawer |
-
----
-
-## 🛠️ Technology Stack
-
-| Component | Technology | Role |
-|---|---|---|
-| **Structure** | HTML5 Semantic Markup | Calculator chassis, LCD screen, and 5-column CW keypad layout |
-| **Styling** | Vanilla CSS3 (Custom Properties) | Mature matte chassis aesthetics, tactile squircle keys, LCD scanline grid |
-| **Engine** | Modern Vanilla JavaScript (ES2025) | Custom lexer, recursive-descent parser, math engines & state management |
-| **Testing** | Node.js + jsdom | Headless functional and end-to-end simulated keyboard/button test suite |
-| **Hosting** | GitHub Pages | Zero-build, instant static deployment |
-
----
-
-## 🚀 Getting Started
-
-### 1. Clone the repository
 ```bash
-git clone https://github.com/shovon05/fw991cw.git
-cd fw991cw
-```
-
-### 2. Run locally in your browser
-Because this project requires no build step, you can simply open `index.html` directly in your browser:
-```bash
-open index.html   # On macOS
-# or start a local HTTP server:
 python3 -m http.server 8000
+# Open http://localhost:8000
 ```
-Then navigate to `http://localhost:8000`.
+
+Simulate standby power with the `⏻` button or test QR sharing via the `⌗` button.
 
 ---
 
-## 🧪 Running Unit Tests
-
-The test suite drives the real `index.html` and `script.js` DOM using **jsdom**, simulating real button clicks and genuine keyboard events across all calculator features:
+## 🧪 One-Command Test & Lint
 
 ```bash
 npm install
 npm test
+npm run lint
 ```
 
-### Test Coverage (45/45 Passing)
-- Arithmetic precedence, implicit multiplication, and negative bases
-- Error boundaries (division by zero, domain violations, syntax errors)
-- Powers, nth-roots, factorials, and mathematical constants
-- Trigonometric zero-noise cleanup in DEG, RAD, and GRAD modes
-- Inverse & hyperbolic functions
-- Accumulator memory ($M+$, $M-$, $MR$, $MC$) and variable storage ($A-F, x, y$)
-- Stacked fraction formatting, improper fractions, engineering notation, DMS, and exact surds ($\frac{\sqrt{2}}{2}$)
-- Numerical integration, differentiation, and summation
-- Complex number arithmetic and polar Euler representations
-- Base-N radix conversions (DEC, HEX, BIN, OCT)
-- Quadratic and cubic equation solvers
-- Function table generators and 1-variable statistical calculations
-- Physical keyboard hotkeys, modifier toggles, history recall, and tactile key animations
+`npm test` runs in one command across:
+- `tests/engine.test.js` (45 UI & engine integration checks)
+- `tests/engine/*.test.js` (unit tests with reference values for rationals, 28-digit decimals, exact surds, complex numbers, Base-N, Gauss-Kronrod integration, derivatives, SOLVE, formatter, and settings)
+- `tests/ui/*.test.js` (Editor2D 2D tree navigation, Natural Textbook Display, HOME menu, Settings, power standby)
+- `tests/apps/*.test.js` (end-to-end UI tests for Calculate scientific/tools, Complex/Base-N/Matrix/Vector/Inequality, Equation/Table, Statistics/Distributions/Plots, Spreadsheet/Math Box, QR URL round-trip, Verify Sim, and all 15 HOME apps)
+- `tests/graph/*.test.js` (asymptote splitting, piecewise/polar/parametric/implicit/inequality sampling, root/extrema/intersection/tangent/integral analysis, cross-app links, SVG/PNG export)
+
+---
+
+## ⌨️ Complete Keyboard Map
+
+| Key | Calculator Action | Notes |
+|---|---|---|
+| `0–9`, `.` | Digits & decimal | Works in expressions, tables, cells |
+| `+`, `-`, `*`, `/`, `^` | Operators ($+$, $-$, $\times$, $\div$, $x^y$) | Continues from `Ans` when starting expression |
+| `(`, `)`, `,`, `%`, `!`, `=` | Grouping, separator, postfix, equation `=` | `=` evaluates in CALC; types literal `=` in SOLVE/SHEET |
+| `Enter` | **EXE** | Evaluates expression / commits cell / advances solver |
+| `Backspace` | **DEL** | Smart atomic token delete |
+| `Escape` / `Delete` | **AC** | Closes overlay or clears screen |
+| `←` `→` `↑` `↓` `Home` `End` | Cursor / 2D Navigation / History | Moves inside fractions, roots, matrices, menus |
+| `s` / `S` | `sin(` / `sin⁻¹(` | `c`/`C` (`cos`), `t`/`T` (`tan`), `h` (`HYP`) |
+| `l` / `L` | `log(` / `10^(` | `n`/`N` (`ln(` / `exp(`) |
+| `r` / `R` | `√(` / `∛(` | `q`/`Q` (`x²` / `x³`) |
+| `i` / `I` | `x⁻¹` (or `i` in `CMPLX`) | `P` (`nPr(`) |
+| `p`, `e`, `E` | `π`, `e`, `×10^` | Constants & scientific exponent |
+| `a`, `A`, `M` | `Ans`, `abs(`, `M+` | `x`, `y` insert variables `x`, `y` |
+| `m`, `f` / `` ` `` | Angle Mode / `FORMAT` (`S⇔D`) | Cycles `DEG/RAD/GRAD` and display formats |
+| `F2`, `\`, `F3`, `F4` | `SHIFT`, `ALPHA`, `CATALOG`, `HOME` | Modifiers & menus |
+| `Ctrl/⌘+C`, `Ctrl/⌘+V` | Copy result / Paste expression | System clipboard integration |
+| `?` / `F1` | Keyboard Shortcuts drawer | Toggle quick reference |
 
 ---
 
@@ -167,47 +95,22 @@ npm test
 
 ```text
 fw991cw/
-├── index.html          # Semantic HTML5 structure (LCD screen, 5-column keypad, side drawers)
-├── style.css           # Mature hardware styling, LCD retro scanlines, responsive layout
-├── script.js           # Math engine, complex engine, equation solvers, keyboard handler
-├── tests/
-│   └── engine.test.js  # Automated functional test suite (45 comprehensive tests)
-├── .gitignore          # Ignores node_modules, OS metadata, and locks
-├── package.json        # Project metadata and test scripts
-├── LICENSE             # MIT License
-└── README.md           # Comprehensive project documentation
+├── index.html             # Calculator shell, LCD, keypad, side drawers
+├── style.css              # Hardware chassis, 4-level LCD, 2D display, responsive layout
+├── engine/                # Pure calculation kernel (Rational, BigDecimal, ExactValue, Complex, Base-N, Parser, Numerical, Formatter, Settings)
+├── apps/                  # App logic modules (ratio, matrix, vector, inequality, equation, table, statistics, spreadsheet, mathbox)
+├── graph/                 # Pure graph sampler, numerical analyzer, canvas/SVG renderer
+├── ui/                    # Editor2D, menus registry, graph drawer controller, QR encoder, main UI controller
+├── docs/DIFFERENCES.md    # Deviations & enhancements vs real hardware
+├── tests/                 # One-command full unit + JSDOM UI + graph test suite
+├── FEATURE_CHECKLIST.md   # 167-item tracked feature matrix
+├── PLAN.md                # Architecture & implementation plan
+└── package.json           # Scripts: npm test, npm run lint
 ```
-
----
-
-## 🤝 Contributing
-
-Contributions, bug reports, and suggestions are welcome!
-
-1. Fork the repository.
-2. Create your feature branch (`git checkout -b feature/amazing-feature`).
-3. Ensure all tests pass (`npm test`).
-4. Commit your changes (`git commit -m 'Add amazing feature'`).
-5. Push to the branch (`git push origin feature/amazing-feature`).
-6. Open a Pull Request.
-
----
-
-## 📄 License
-
-Distributed under the **MIT License**. See [LICENSE](LICENSE) for more information.
-
----
-
-## 👤 Author
-
-**Imtiaz Ahmed Shovon**  
-Computer Science & Engineering  
-BRAC University  
-GitHub: [@shovon05](https://github.com/shovon05)
 
 ---
 
 ## ⚠️ Disclaimer
 
-This is an independent open-source hobby project developed for educational and descriptive purposes. It is **not** affiliated with, sponsored by, or endorsed by CASIO Computer Co., Ltd. "CASIO", "fx-991CW", and "CLASSWIZ" are trademarks of their respective owners.
+Independent open-source educational simulator. Not affiliated with, sponsored by, or endorsed by CASIO Computer Co., Ltd.
+"CASIO", "fx-991CW", and "CLASSWIZ" are trademarks of their respective owners, referenced strictly for descriptive purposes.

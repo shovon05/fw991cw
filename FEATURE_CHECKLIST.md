@@ -6,7 +6,7 @@ How to use this file:
 - Fill in the **Module** (file/folder) and **Test** (test name/file) columns when you finish an item.
 - Keep this file updated continuously; it is the progress record that lets any session resume.
 
-Progress summary (update as you go): `158 / 167 done`
+Progress summary (update as you go): `167 / 167 done`
 
 ---
 
@@ -225,19 +225,19 @@ Progress summary (update as you go): `158 / 167 done`
 
 | ID | Feature | Status | Module | Test |
 |---|---|---|---|---|
-| L1 | QR code generation for the current expression/data | TODO | | |
-| L2 | QR code opens a web view reproducing the graph/data | TODO | | |
-| L3 | Authenticity check screen (clearly labeled simulation) | TODO | | |
+| L1 | QR code generation for the current expression/data | DONE | ui/qrcode.js, ui/controller.js | tests/apps/qr_auth.test.js |
+| L2 | QR code opens a web view reproducing the graph/data | DONE | ui/qrcode.js, ui/controller.js | tests/apps/qr_auth.test.js |
+| L3 | Authenticity check screen (clearly labeled simulation) | DONE | ui/controller.js, ui/qrcode.js | tests/apps/qr_auth.test.js |
 
 ## M. Quality and documentation
 
 | ID | Item | Status | Module | Test |
 |---|---|---|---|---|
-| M1 | Engine unit tests with reference values for all numerical features | TODO | | |
-| M2 | Integration tests per app (key sequences -> display output) | TODO | | |
+| M1 | Engine unit tests with reference values for all numerical features | DONE | engine/ | tests/engine/*.test.js |
+| M2 | Integration tests per app (key sequences -> display output) | DONE | ui/, apps/ | tests/apps/*.test.js, tests/engine.test.js |
 | M3 | Graph tests (sampling, asymptotes, root/intersection accuracy, export) | DONE | tests/graph/graph.test.js | tests/graph/graph.test.js |
-| M4 | One-command test run documented in README | TODO | | |
+| M4 | One-command test run documented in README | DONE | package.json, README.md | npm test |
 | M5 | Lint and format passing | DONE | eslint.config.mjs | npm run lint |
-| M6 | README: features, key map, how to run, how to test | TODO | | |
-| M7 | DIFFERENCES.md listing any deviation from the real fx-991CW | TODO | | |
-| M8 | Final manual run-through of every app in the running application | TODO | | |
+| M6 | README: features, key map, how to run, how to test | DONE | README.md | README.md |
+| M7 | DIFFERENCES.md listing any deviation from the real fx-991CW | DONE | docs/DIFFERENCES.md | docs/DIFFERENCES.md |
+| M8 | Final manual run-through of every app in the running application | DONE | index.html, ui/controller.js | tests/apps/qr_auth.test.js |

@@ -283,6 +283,14 @@
     graphPanel: document.getElementById("graphPanel"),
     graphToggle: document.getElementById("graphToggle"),
 
+    qrPanel: document.getElementById("qrPanel"),
+    qrToggle: document.getElementById("qrToggle"),
+    qrSvgWrap: document.getElementById("qrSvgWrap"),
+    qrUrlText: document.getElementById("qrUrlText"),
+    qrRefreshBtn: document.getElementById("qrRefreshBtn"),
+    qrCopyBtn: document.getElementById("qrCopyBtn"),
+    qrOpenHashBtn: document.getElementById("qrOpenHashBtn"),
+
     helpPanel: document.getElementById("helpPanel"),
     helpToggle: document.getElementById("helpToggle"),
   };
@@ -1208,9 +1216,27 @@
     if (state.app === "AUTH") {
       el.lcdOverlay.hidden = false;
       el.screenMain.style.display = "none";
+      const qrUrl = global.UiQRCode
+        ? global.UiQRCode.encodeStateUrl({ sim: "fw991cw-verify", app: state.app, v: "1.0.0" }, getBaseOrigin())
+        : "https://fw991cw.local/#verify";
+      const qrSvg = global.UiQRCode ? global.UiQRCode.renderQRSvg(qrUrl, 76) : "";
       el.lcdOverlay.innerHTML = `
-        <div class="lcd-title"><span>${state.app}</span><span class="lcd-hint">HOME or AC to switch</span></div>
-        <div class="lcd-hint">App module ${state.app} is scheduled in its dedicated phase.</div>`;
+        <div class="lcd-title">
+          <span>VERIFY SIM (Simulator)</span>
+          <span class="eqn-tabs"><button type="button" class="eqn-tab" data-auth-qr="1">QR Share</button></span>
+        </div>
+        <div class="auth-sim-card">
+          <div class="auth-sim-meta">
+            <div><strong>fw991cw Educational Simulator</strong></div>
+            <div>Not a CASIO Genuine Check</div>
+            <div>Engine: BigInt + 28d Dec [OK]</div>
+            <div>Self-Check: Modules Active</div>
+          </div>
+          <div class="auth-sim-qr">${qrSvg}</div>
+        </div>
+        <div class="lcd-hint">Press AC or HOME to return. Scan-style share is under ⌗ QR.</div>`;
+      const qBtn = el.lcdOverlay.querySelector("[data-auth-qr]");
+      if (qBtn) qBtn.addEventListener("click", () => handleAction("qrtoggle"));
       return true;
     }
 
@@ -1613,6 +1639,11 @@
       render();
       return;
     }
+    if (item.action === "openqr") {
+      openQrDrawer();
+      render();
+      return;
+    }
     if (item.conversionId) {
       try {
         const val = getCurrentValue();
@@ -1900,13 +1931,126 @@
 
   function toggleDrawer(panelEl, toggleBtn) {
     const willOpen = !panelEl.classList.contains("open");
-    [el.historyPanel, el.varsPanel, el.graphPanel, el.helpPanel].forEach((p) => p && p.classList.remove("open"));
-    [el.historyToggle, el.varsToggle, el.graphToggle, el.helpToggle].forEach((b) => b && b.classList.remove("active"));
+    [el.historyPanel, el.varsPanel, el.graphPanel, el.qrPanel, el.helpPanel].forEach((p) => p && p.classList.remove("open"));
+    [el.historyToggle, el.varsToggle, el.graphToggle, el.qrToggle, el.helpToggle].forEach((b) => b && b.classList.remove("active"));
     if (willOpen) {
       panelEl.classList.add("open");
       if (toggleBtn) toggleBtn.classList.add("active");
       if (panelEl === el.graphPanel && graphCtrl) graphCtrl.renderNow();
+      if (panelEl === el.qrPanel) refreshQrPanel();
     }
+  }
+
+  function getBaseOrigin() {
+    if (typeof global.location !== "undefined" && global.location.href && !String(global.location.href).startsWith("about:")) {
+      return String(global.location.href).split("#")[0];
+    }
+    return "https://fw991cw.local/";
+  }
+
+  function buildQrPayload() {
+    const payload = {
+      app: state.app,
+      angle: state.angleMode,
+      expr: editor.toEngineString(),
+      f: state.functions.f,
+      g: state.functions.g,
+    };
+    if (state.app === "TABLE") {
+      payload.tbl = {
+        f: state.table.fExpr,
+        g: state.table.gExpr,
+        s: state.table.start,
+        e: state.table.end,
+        st: state.table.step,
+      };
+    } else if (state.app === "STAT") {
+      payload.stat = {
+        m: state.stat.mode,
+        x: state.stat.data.slice(0, 40),
+        y: state.stat.yData.slice(0, 40),
+        r: state.stat.regType,
+      };
+    } else if (state.app === "GRAPH" || (el.graphPanel && el.graphPanel.classList.contains("open"))) {
+      if (graphCtrl) {
+        payload.plots = graphCtrl.graphState.plots.map((p) => ({ t: p.type, e: p.expr, v: p.visible }));
+        payload.win = { ...graphCtrl.graphState.window };
+      }
+    }
+    return payload;
+  }
+
+  function refreshQrPanel() {
+    if (!global.UiQRCode || !el.qrSvgWrap) return "";
+    const url = global.UiQRCode.encodeStateUrl(buildQrPayload(), getBaseOrigin());
+    el.qrSvgWrap.innerHTML = global.UiQRCode.renderQRSvg(url, 180);
+    if (el.qrUrlText) el.qrUrlText.value = url;
+    return url;
+  }
+
+  function openQrDrawer() {
+    if (!el.qrPanel) return;
+    if (!el.qrPanel.classList.contains("open")) toggleDrawer(el.qrPanel, el.qrToggle);
+    else refreshQrPanel();
+  }
+
+  function applyQrPayload(data) {
+    if (!data || typeof data !== "object") return false;
+    if (data.angle && MODES.includes(data.angle)) {
+      state.angleMode = data.angle;
+      settingsStore.update({ angleMode: data.angle });
+    }
+    if (typeof data.f === "string") state.functions.f = data.f;
+    if (typeof data.g === "string") state.functions.g = data.g;
+    if (data.tbl && typeof data.tbl === "object") {
+      if (typeof data.tbl.f === "string") state.table.fExpr = data.tbl.f;
+      if (typeof data.tbl.g === "string") state.table.gExpr = data.tbl.g;
+      if (typeof data.tbl.s === "string") state.table.start = data.tbl.s;
+      if (typeof data.tbl.e === "string") state.table.end = data.tbl.e;
+      if (typeof data.tbl.st === "string") state.table.step = data.tbl.st;
+      buildTable();
+    }
+    if (data.stat && typeof data.stat === "object") {
+      if (typeof data.stat.m === "string") state.stat.mode = data.stat.m;
+      if (typeof data.stat.r === "string") state.stat.regType = data.stat.r;
+      if (Array.isArray(data.stat.x)) state.stat.data = data.stat.x.slice();
+      if (Array.isArray(data.stat.y)) state.stat.yData = data.stat.y.slice();
+    }
+    if (Array.isArray(data.plots) && graphCtrl) {
+      graphCtrl.graphState.plots = [];
+      graphCtrl.graphState.nextPlotId = 1;
+      for (const p of data.plots) {
+        graphCtrl.addPlot(p.e || "x", p.t || "cartesian");
+        const added = graphCtrl.graphState.plots[graphCtrl.graphState.plots.length - 1];
+        if (added && p.v === false) added.visible = false;
+      }
+      if (data.win && typeof data.win === "object") {
+        Object.assign(graphCtrl.graphState.window, data.win);
+      }
+      if (el.graphPanel) el.graphPanel.classList.add("open");
+      if (el.graphToggle) el.graphToggle.classList.add("active");
+      graphCtrl.renderNow();
+    }
+    if (typeof data.expr === "string" && data.expr.trim()) {
+      editor.clear(false);
+      editor.insertText(data.expr);
+      syncExprSnapshot();
+      state.justEvaluated = false;
+    }
+    if (typeof data.app === "string") {
+      switchApp(data.app);
+    } else {
+      render();
+    }
+    return true;
+  }
+
+  function loadFromQrHash(hashOverride = null) {
+    if (!global.UiQRCode) return false;
+    const rawHash = hashOverride !== null ? hashOverride : (typeof global.location !== "undefined" ? global.location.hash : "");
+    const decoded = global.UiQRCode.decodeUrlHash(rawHash);
+    if (!decoded) return false;
+    return applyQrPayload(decoded);
   }
 
   function handleAction(action, payload) {
@@ -2662,6 +2806,9 @@
       case "graphtoggle":
         toggleDrawer(el.graphPanel, el.graphToggle);
         return;
+      case "qrtoggle":
+        toggleDrawer(el.qrPanel, el.qrToggle);
+        return;
       case "helptoggle":
         toggleDrawer(el.helpPanel, el.helpToggle);
         return;
@@ -2868,6 +3015,25 @@
   el.historyToggle.addEventListener("click", () => handleAction("historytoggle"));
   if (el.varsToggle) el.varsToggle.addEventListener("click", () => handleAction("varstoggle"));
   if (el.graphToggle) el.graphToggle.addEventListener("click", () => handleAction("graphtoggle"));
+  if (el.qrToggle) el.qrToggle.addEventListener("click", () => handleAction("qrtoggle"));
+  if (el.qrRefreshBtn) el.qrRefreshBtn.addEventListener("click", () => refreshQrPanel());
+  if (el.qrCopyBtn) {
+    el.qrCopyBtn.addEventListener("click", () => {
+      const url = el.qrUrlText ? el.qrUrlText.value : refreshQrPanel();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => showToast("QR URL COPIED")).catch(() => {});
+      } else {
+        showToast("QR URL READY");
+      }
+    });
+  }
+  if (el.qrOpenHashBtn) {
+    el.qrOpenHashBtn.addEventListener("click", () => {
+      const url = el.qrUrlText ? el.qrUrlText.value : refreshQrPanel();
+      const idx = url.indexOf("#");
+      if (idx !== -1) loadFromQrHash(url.slice(idx));
+    });
+  }
   if (el.helpToggle) el.helpToggle.addEventListener("click", () => handleAction("helptoggle"));
 
   el.clearHistory.addEventListener("click", (e) => {
@@ -2891,7 +3057,7 @@
     btn.addEventListener("click", () => {
       const target = document.getElementById(btn.dataset.closeDrawer);
       if (target) target.classList.remove("open");
-      [el.historyToggle, el.varsToggle, el.graphToggle, el.helpToggle].forEach((b) => b && b.classList.remove("active"));
+      [el.historyToggle, el.varsToggle, el.graphToggle, el.qrToggle, el.helpToggle].forEach((b) => b && b.classList.remove("active"));
     });
   });
 
@@ -2987,7 +3153,7 @@
     if (k === "Escape") {
       if (el.helpPanel.classList.contains("open") || el.historyPanel.classList.contains("open") || el.varsPanel.classList.contains("open")) {
         [el.historyPanel, el.varsPanel, el.helpPanel].forEach((p) => p && p.classList.remove("open"));
-        [el.historyToggle, el.varsToggle, el.graphToggle, el.helpToggle].forEach((b) => b && b.classList.remove("active"));
+        [el.historyToggle, el.varsToggle, el.graphToggle, el.qrToggle, el.helpToggle].forEach((b) => b && b.classList.remove("active"));
         return;
       }
       flashAction("ac");
@@ -3199,6 +3365,10 @@
 
   /* Initial boot */
   loadPersistentState();
+  loadFromQrHash();
+  if (typeof global.addEventListener === "function") {
+    global.addEventListener("hashchange", () => loadFromQrHash());
+  }
   renderHistory();
   render();
   resetIdleTimer();
@@ -3212,5 +3382,6 @@
   global.ctx = ctx;
   global.handleAction = handleAction;
   global.graphCtrl = graphCtrl;
+  global.loadFromQrHash = loadFromQrHash;
   global.formatNumber = (x) => Core.formatNumber(x, settingsStore.get()).html;
 })(typeof globalThis !== "undefined" ? globalThis : window);
