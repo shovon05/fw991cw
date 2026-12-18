@@ -6,7 +6,7 @@ How to use this file:
 - Fill in the **Module** (file/folder) and **Test** (test name/file) columns when you finish an item.
 - Keep this file updated continuously; it is the progress record that lets any session resume.
 
-Progress summary (update as you go): `86 / 167 done`
+Progress summary (update as you go): `100 / 167 done`
 
 ---
 
@@ -125,25 +125,25 @@ Progress summary (update as you go): `86 / 167 done`
 
 | ID | Feature | Status | Module | Test |
 |---|---|---|---|---|
-| F1 | Simultaneous equations (2 unknowns) | TODO | | |
-| F2 | Simultaneous equations (3 unknowns) | TODO | | |
-| F3 | Simultaneous equations (4 unknowns) | TODO | | |
-| F4 | Polynomial equation: degree 2 | TODO | | |
-| F5 | Polynomial equation: degree 3 | TODO | | |
-| F6 | Polynomial equation: degree 4 | TODO | | |
-| F7 | Complex roots shown correctly | TODO | | |
-| F8 | Solver app (solve for any variable) | TODO | | |
-| F9 | Exact answers shown where possible | TODO | | |
+| F1 | Simultaneous equations (2 unknowns) | DONE | apps/equation.js, ui/controller.js | tests/apps/equation_table.test.js |
+| F2 | Simultaneous equations (3 unknowns) | DONE | apps/equation.js, ui/controller.js | tests/apps/equation_table.test.js |
+| F3 | Simultaneous equations (4 unknowns) | DONE | apps/equation.js, ui/controller.js | tests/apps/equation_table.test.js |
+| F4 | Polynomial equation: degree 2 | DONE | apps/equation.js, ui/controller.js | tests/apps/equation_table.test.js |
+| F5 | Polynomial equation: degree 3 | DONE | apps/equation.js, ui/controller.js | tests/apps/equation_table.test.js |
+| F6 | Polynomial equation: degree 4 | DONE | apps/equation.js, ui/controller.js | tests/apps/equation_table.test.js |
+| F7 | Complex roots shown correctly | DONE | apps/equation.js, ui/controller.js | tests/apps/equation_table.test.js |
+| F8 | Solver app (solve for any variable) | DONE | engine/evaluator/numerical.js, ui/controller.js | tests/apps/equation_table.test.js |
+| F9 | Exact answers shown where possible | DONE | apps/equation.js | tests/apps/equation_table.test.js |
 
 ## G. Table app
 
 | ID | Feature | Status | Module | Test |
 |---|---|---|---|---|
-| G1 | Table from a single function f(x) | TODO | | |
-| G2 | Table from two functions f(x) and g(x) | TODO | | |
-| G3 | Start / end / step configuration | TODO | | |
-| G4 | Link with stored function memory | TODO | | |
-| G5 | Table export | TODO | | |
+| G1 | Table from a single function f(x) | DONE | apps/table.js, ui/controller.js | tests/engine.test.js |
+| G2 | Table from two functions f(x) and g(x) | DONE | apps/table.js, ui/controller.js | tests/apps/equation_table.test.js |
+| G3 | Start / end / step configuration | DONE | apps/table.js, ui/controller.js | tests/apps/equation_table.test.js |
+| G4 | Link with stored function memory | DONE | apps/table.js, ui/controller.js | tests/apps/equation_table.test.js |
+| G5 | Table export | DONE | apps/table.js, ui/controller.js | tests/apps/equation_table.test.js |
 
 ## H. Statistics app
 

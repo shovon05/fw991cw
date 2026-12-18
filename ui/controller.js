@@ -619,16 +619,46 @@
     if (state.app === "EQN") {
       el.lcdOverlay.hidden = false;
       el.screenMain.style.display = "none";
+      const tabs = [
+        ["quad", "deg2"],
+        ["cubic", "deg3"],
+        ["quartic", "deg4"],
+        ["lin2", "2×2"],
+        ["lin3", "3×3"],
+        ["lin4", "4×4"],
+        ["solver", "Solver"],
+      ];
+      if (state.eqn.type === "solver") {
+        const sv = state.solveState;
+        const fields = [
+          { label: "Eq", val: sv.expr },
+          { label: "Var", val: sv.targetVar },
+          { label: "Guess", val: sv.guess },
+        ];
+        el.lcdOverlay.innerHTML = `
+          <div class="lcd-title"><span>EQUATION / SOLVER</span><span class="lcd-hint">◀▶ field • EXE solve</span></div>
+          <div class="eqn-tabs">
+            ${tabs.map(([t, lbl]) => `<button type="button" class="eqn-tab ${state.eqn.type === t ? "active" : ""}" data-eqn-type="${t}">${lbl}</button>`).join("")}
+          </div>
+          <div class="eqn-fields">
+            ${fields.map((f, idx) => `<span class="eqn-field ${sv.activeField === idx ? "active" : ""}" data-solve-idx="${idx}"><strong>${f.label}:</strong>${Core.escapeHtml(f.val || "_")}</span>`).join("")}
+          </div>
+          <div class="eqn-solutions">
+            ${sv.error ? `<div class="error">${Core.escapeHtml(sv.error)}</div>` : sv.result !== null ? `<div>${sv.targetVar} = ${Core.escapeHtml(formatPlainNumber(sv.result))}</div><div class="lcd-hint">L−R = ${Core.escapeHtml(formatPlainNumber(sv.residual))}</div>` : `<div class="lcd-hint">Enter equation &amp; press EXE</div>`}
+          </div>`;
+        el.lcdOverlay.querySelectorAll("[data-eqn-type]").forEach((b) => {
+          b.addEventListener("click", () => setEqnType(b.dataset.eqnType));
+        });
+        el.lcdOverlay.querySelectorAll("[data-solve-idx]").forEach((f) => {
+          f.addEventListener("click", () => { sv.activeField = Number(f.dataset.solveIdx); render(); });
+        });
+        return true;
+      }
       const names = eqnFieldNames(state.eqn.type);
       el.lcdOverlay.innerHTML = `
         <div class="lcd-title"><span>EQUATION SOLVER</span><span class="lcd-hint">◀▶ field • EXE solve</span></div>
         <div class="eqn-tabs">
-          ${[
-            ["quad", "ax²+bx+c"],
-            ["cubic", "ax³+..+d"],
-            ["lin2", "2×2"],
-            ["lin3", "3×3"],
-          ].map(([t, lbl]) => `<button type="button" class="eqn-tab ${state.eqn.type === t ? "active" : ""}" data-eqn-type="${t}">${lbl}</button>`).join("")}
+          ${tabs.map(([t, lbl]) => `<button type="button" class="eqn-tab ${state.eqn.type === t ? "active" : ""}" data-eqn-type="${t}">${lbl}</button>`).join("")}
         </div>
         <div class="eqn-fields">
           ${names.map((nm, idx) => `
@@ -662,7 +692,13 @@
       ];
       const slice = t.rows.slice(t.scroll, t.scroll + 4);
       el.lcdOverlay.innerHTML = `
-        <div class="lcd-title"><span>TABLE</span><span class="lcd-hint">▲▼ scroll • EXE build</span></div>
+        <div class="lcd-title">
+          <span>TABLE</span>
+          <span class="eqn-tabs">
+            <button type="button" class="eqn-tab" data-tbl-link="1">f/g mem</button>
+            <button type="button" class="eqn-tab" data-tbl-export="1">Export CSV</button>
+          </span>
+        </div>
         <div class="eqn-fields">
           ${fields.map((f, idx) => `
             <span class="eqn-field ${t.activeField === idx ? "active" : ""}" data-tbl-idx="${idx}">
@@ -679,6 +715,18 @@
       el.lcdOverlay.querySelectorAll("[data-tbl-idx]").forEach((f) => {
         f.addEventListener("click", () => { state.table.activeField = Number(f.dataset.tblIdx); render(); });
       });
+      const linkBtn = el.lcdOverlay.querySelector("[data-tbl-link]");
+      if (linkBtn) {
+        linkBtn.addEventListener("click", () => {
+          t.fExpr = state.functions.f || "x^2";
+          t.gExpr = state.functions.g || "";
+          buildTable();
+        });
+      }
+      const expBtn = el.lcdOverlay.querySelector("[data-tbl-export]");
+      if (expBtn) {
+        expBtn.addEventListener("click", () => exportTableUI());
+      }
       return true;
     }
 
@@ -1346,80 +1394,10 @@
     render();
   }
 
-  /* ---- EQN helpers (temporary until Phase 5 moves to /apps/equation.js) ---- */
   const Solvers = {
-    solveQuadratic(a, b, c) {
-      if (a === 0) {
-        if (b === 0) return c === 0 ? ["Infinite solutions"] : ["No solution"];
-        return [`x = ${formatPlainNumber(-c / b)}`];
-      }
-      const d = b * b - 4 * a * c;
-      const vx = -b / (2 * a);
-      const vy = a * vx * vx + b * vx + c;
-      const vertexNote = `${a > 0 ? "Min" : "Max"}(${formatPlainNumber(vx)}, ${formatPlainNumber(vy)})`;
-      if (Math.abs(d) < 1e-12) return [`x = ${formatPlainNumber(vx)}`, vertexNote];
-      if (d > 0) {
-        const sd = Math.sqrt(d);
-        return [`x₁ = ${formatPlainNumber((-b + sd) / (2 * a))}`, `x₂ = ${formatPlainNumber((-b - sd) / (2 * a))}`, vertexNote];
-      }
-      const im = Math.sqrt(-d) / (2 * a);
-      const reStr = Math.abs(vx) < 1e-12 ? "0" : formatPlainNumber(vx);
-      const imStr = `${formatPlainNumber(Math.abs(im))}i`;
-      return [`x₁ = ${reStr}+${imStr}`, `x₂ = ${reStr}−${imStr}`, vertexNote];
-    },
-    solveCubic(a, b, c, d) {
-      if (a === 0) return Solvers.solveQuadratic(b, c, d);
-      const p = b / a, q = c / a, r = d / a;
-      const A = q - (p * p) / 3;
-      const B = (2 * p * p * p) / 27 - (p * q) / 3 + r;
-      const disc = (B * B) / 4 + (A * A * A) / 27;
-      const shift = -p / 3;
-      if (disc > 1e-12) {
-        const sd = Math.sqrt(disc);
-        const u = Math.cbrt(-B / 2 + sd);
-        const v = Math.cbrt(-B / 2 - sd);
-        const re = -(u + v) / 2 + shift;
-        const im = (Math.sqrt(3) / 2) * Math.abs(u - v);
-        return [`x₁ = ${formatPlainNumber(u + v + shift)}`, `x₂ = ${formatPlainNumber(re)}+${formatPlainNumber(im)}i`, `x₃ = ${formatPlainNumber(re)}−${formatPlainNumber(im)}i`];
-      }
-      if (Math.abs(disc) <= 1e-12) {
-        if (Math.abs(B) < 1e-12) return [`x = ${formatPlainNumber(shift)} (triple)`];
-        const u = Math.cbrt(-B / 2);
-        return [`x₁ = ${formatPlainNumber(2 * u + shift)}`, `x₂ = ${formatPlainNumber(-u + shift)}`];
-      }
-      const rho = Math.sqrt((-A * A * A) / 27);
-      const phi = Math.acos(Math.max(-1, Math.min(1, -B / (2 * rho))));
-      const mag = 2 * Math.cbrt(rho);
-      return [
-        `x₁ = ${formatPlainNumber(mag * Math.cos(phi / 3) + shift)}`,
-        `x₂ = ${formatPlainNumber(mag * Math.cos((phi + 2 * Math.PI) / 3) + shift)}`,
-        `x₃ = ${formatPlainNumber(mag * Math.cos((phi + 4 * Math.PI) / 3) + shift)}`,
-      ];
-    },
-    solveLinear(matrix) {
-      const n = matrix.length;
-      const m = matrix.map((row) => row.slice());
-      for (let col = 0; col < n; col++) {
-        let pivot = col;
-        for (let r = col + 1; r < n; r++) {
-          if (Math.abs(m[r][col]) > Math.abs(m[pivot][col])) pivot = r;
-        }
-        if (Math.abs(m[pivot][col]) < 1e-12) {
-          const inconsistent = m.some((row) => row.slice(0, n).every((v) => Math.abs(v) < 1e-12) && Math.abs(row[n]) >= 1e-12);
-          return [inconsistent ? "No solution" : "Infinite solutions"];
-        }
-        [m[col], m[pivot]] = [m[pivot], m[col]];
-        const div = m[col][col];
-        for (let j = col; j <= n; j++) m[col][j] /= div;
-        for (let r = 0; r < n; r++) {
-          if (r === col) continue;
-          const f = m[r][col];
-          for (let j = col; j <= n; j++) m[r][j] -= f * m[col][j];
-        }
-      }
-      const labels = ["x", "y", "z", "t"];
-      return m.map((row, idx) => `${labels[idx]} = ${formatPlainNumber(row[n])}`);
-    },
+    solveQuadratic: (a, b, c) => global.AppEquation.solveQuadratic(a, b, c, settingsStore.get()),
+    solveCubic: (a, b, c, d) => global.AppEquation.solveCubic(a, b, c, d, settingsStore.get()),
+    solveLinear: (matrix) => global.AppEquation.solveLinear(matrix, settingsStore.get()),
     stats1Var(data) {
       if (!data.length) return null;
       const n = data.length;
@@ -1443,17 +1421,38 @@
   function eqnFieldNames(type) {
     if (type === "quad") return ["a", "b", "c"];
     if (type === "cubic") return ["a", "b", "c", "d"];
+    if (type === "quartic") return ["a", "b", "c", "d", "e"];
     if (type === "lin2") return ["a₁", "b₁", "c₁", "a₂", "b₂", "c₂"];
-    return ["a₁", "b₁", "c₁", "d₁", "a₂", "b₂", "c₂", "d₂", "a₃", "b₃", "c₃", "d₃"];
+    if (type === "lin3") return ["a₁", "b₁", "c₁", "d₁", "a₂", "b₂", "c₂", "d₂", "a₃", "b₃", "c₃", "d₃"];
+    if (type === "lin4") {
+      return [
+        "a₁", "b₁", "c₁", "d₁", "e₁",
+        "a₂", "b₂", "c₂", "d₂", "e₂",
+        "a₃", "b₃", "c₃", "d₃", "e₃",
+        "a₄", "b₄", "c₄", "d₄", "e₄",
+      ];
+    }
+    return [];
   }
 
   function setEqnType(type) {
     state.eqn.type = type;
+    if (type === "solver") {
+      render();
+      return;
+    }
     const defaults = {
       quad: ["1", "-3", "2"],
       cubic: ["1", "-6", "11", "-6"],
+      quartic: ["1", "0", "-5", "0", "4"],
       lin2: ["1", "1", "5", "2", "-1", "1"],
       lin3: ["1", "1", "1", "6", "0", "2", "5", "-4", "2", "5", "-1", "27"],
+      lin4: [
+        "1", "0", "0", "0", "1",
+        "0", "2", "0", "0", "4",
+        "0", "0", "3", "0", "9",
+        "0", "0", "0", "4", "16",
+      ],
     };
     state.eqn.fields = defaults[type].slice();
     state.eqn.activeField = 0;
@@ -1462,6 +1461,10 @@
   }
 
   function solveEqn() {
+    if (state.eqn.type === "solver") {
+      runSolve();
+      return;
+    }
     const vals = state.eqn.fields.map((s) => {
       try { return Core.evaluateReal(s || "0", ctx()).value; }
       catch (_) { return NaN; }
@@ -1470,52 +1473,38 @@
       state.eqn.solutions = ["Syntax ERROR"];
       return;
     }
-    if (state.eqn.type === "quad") state.eqn.solutions = Solvers.solveQuadratic(vals[0], vals[1], vals[2]);
-    else if (state.eqn.type === "cubic") state.eqn.solutions = Solvers.solveCubic(vals[0], vals[1], vals[2], vals[3]);
-    else if (state.eqn.type === "lin2") state.eqn.solutions = Solvers.solveLinear([vals.slice(0, 3), vals.slice(3, 6)]);
-    else state.eqn.solutions = Solvers.solveLinear([vals.slice(0, 4), vals.slice(4, 8), vals.slice(8, 12)]);
+    const s = settingsStore.get();
+    if (state.eqn.type === "quad") state.eqn.solutions = global.AppEquation.solveQuadratic(vals[0], vals[1], vals[2], s);
+    else if (state.eqn.type === "cubic") state.eqn.solutions = global.AppEquation.solveCubic(vals[0], vals[1], vals[2], vals[3], s);
+    else if (state.eqn.type === "quartic") state.eqn.solutions = global.AppEquation.solveQuartic(vals[0], vals[1], vals[2], vals[3], vals[4], s);
+    else if (state.eqn.type === "lin2") state.eqn.solutions = global.AppEquation.solveLinear([vals.slice(0, 3), vals.slice(3, 6)], s);
+    else if (state.eqn.type === "lin3") state.eqn.solutions = global.AppEquation.solveLinear([vals.slice(0, 4), vals.slice(4, 8), vals.slice(8, 12)], s);
+    else state.eqn.solutions = global.AppEquation.solveLinear([vals.slice(0, 5), vals.slice(5, 10), vals.slice(10, 15), vals.slice(15, 20)], s);
   }
 
   function advanceOrSolveEqn() {
     solveEqn();
-    const len = eqnFieldNames(state.eqn.type).length;
-    state.eqn.activeField = (state.eqn.activeField + 1) % len;
+    if (state.eqn.type !== "solver") {
+      const len = eqnFieldNames(state.eqn.type).length;
+      state.eqn.activeField = (state.eqn.activeField + 1) % len;
+    }
     render();
   }
 
   /* ---- TABLE helpers ---- */
   function buildTable() {
-    const t = state.table;
-    let start, end, step;
-    try {
-      start = Core.evaluateReal(t.start || "0", ctx()).value;
-      end = Core.evaluateReal(t.end || "0", ctx()).value;
-      step = Core.evaluateReal(t.step || "1", ctx()).value;
-    } catch (_) {
-      t.rows = [{ x: "ERR", fx: "Invalid range", gx: "" }];
-      render();
-      return;
-    }
-    if (step === 0 || (end - start) / step < 0) {
-      t.rows = [{ x: "ERR", fx: "Bad step", gx: "" }];
-      render();
-      return;
-    }
-    const rows = [];
-    for (let i = 0; i < 200; i++) {
-      const xv = start + i * step;
-      if ((step > 0 && xv > end + 1e-10) || (step < 0 && xv < end - 1e-10)) break;
-      const localCtx = { ...ctx(), vars: { ...state.vars, x: xv } };
-      let fx = "ERR", gx = "";
-      try { fx = formatPlainNumber(Core.evaluateReal(t.fExpr || "0", localCtx).value); } catch (_) {}
-      if (t.gExpr.trim()) {
-        try { gx = formatPlainNumber(Core.evaluateReal(t.gExpr, localCtx).value); } catch (_) { gx = "ERR"; }
-      }
-      rows.push({ x: formatPlainNumber(xv), fx, gx });
-    }
-    t.rows = rows;
-    t.scroll = 0;
+    global.AppTable.buildTable(state.table, ctx(), settingsStore.get());
     render();
+  }
+
+  function exportTableUI() {
+    const csv = global.AppTable.exportTableCSV(state.table);
+    state.lastTableCSV = csv;
+    if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(csv).catch(() => {});
+    }
+    showToast("CSV Exported");
+    return csv;
   }
 
   function insertIntoTableField(str) {
@@ -1857,6 +1846,25 @@
     }
 
     if (state.app === "EQN" && !["shift", "alpha", "home", "ac", "historytoggle", "varstoggle", "helptoggle"].includes(action)) {
+      if (state.eqn.type === "solver") {
+        const sv = state.solveState;
+        const solveVars = ["x", "y", "A", "B", "C", "D", "E", "F"];
+        if (action === "left") { sv.activeField = (sv.activeField + 2) % 3; render(); return; }
+        if (action === "right") { sv.activeField = (sv.activeField + 1) % 3; render(); return; }
+        if ((action === "up" || action === "down") && sv.activeField === 1) {
+          const vi = solveVars.indexOf(sv.targetVar);
+          sv.targetVar = solveVars[(vi + (action === "down" ? 1 : solveVars.length - 1)) % solveVars.length];
+          render();
+          return;
+        }
+        if (action === "del") {
+          if (sv.activeField === 0) sv.expr = sv.expr.slice(0, -1);
+          else if (sv.activeField === 2) sv.guess = sv.guess.slice(0, -1);
+          render();
+          return;
+        }
+        if (action === "equals") { runSolve(); return; }
+      }
       const names = eqnFieldNames(state.eqn.type);
       if (action === "left") { state.eqn.activeField = (state.eqn.activeField + names.length - 1) % names.length; render(); return; }
       if (action === "right") { state.eqn.activeField = (state.eqn.activeField + 1) % names.length; render(); return; }
@@ -2596,6 +2604,16 @@
       }
       if (/^[a-zA-Z]$/.test(k) && (state.baseN.base !== 16 || !/^[a-fA-F]$/.test(k))) {
         state.baseN.expr = state.baseN.expr === "0" ? k.toUpperCase() : state.baseN.expr + k.toUpperCase();
+        render();
+        return;
+      }
+    }
+
+    if (state.app === "EQN" && state.eqn.type === "solver" && !state.overlay) {
+      if (k.length === 1 && /^[a-zA-Z0-9.=+\-*/^(),]$/.test(k)) {
+        const sv = state.solveState;
+        if (sv.activeField === 0) sv.expr += k;
+        else if (sv.activeField === 2) sv.guess += k;
         render();
         return;
       }
