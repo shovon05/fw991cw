@@ -728,6 +728,35 @@ body {
   color: var(--screen-bg-1);
 }
 
+.sheet-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9.5px;
+  table-layout: fixed;
+}
+.sheet-table th,
+.sheet-table td {
+  border: 1px solid rgba(24, 35, 26, 0.14);
+  padding: 1px 3px;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sheet-table th { text-align: center; background: rgba(24, 35, 26, 0.08); }
+.sheet-table td.active {
+  background: var(--lcd-ink-4);
+  color: var(--screen-bg-1);
+  font-weight: 700;
+}
+.stat-plot-wrap,
+.mathbox-plot-wrap {
+  display: flex;
+  justify-content: center;
+  padding-top: 2px;
+}
+
 /* ---------------------------------------------------------------------
    Keypad (5-column CW Squircle Layout)
    --------------------------------------------------------------------- */

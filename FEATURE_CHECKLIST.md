@@ -6,7 +6,7 @@ How to use this file:
 - Fill in the **Module** (file/folder) and **Test** (test name/file) columns when you finish an item.
 - Keep this file updated continuously; it is the progress record that lets any session resume.
 
-Progress summary (update as you go): `117 / 167 done`
+Progress summary (update as you go): `130 / 167 done`
 
 ---
 
@@ -99,7 +99,7 @@ Progress summary (update as you go): `117 / 167 done`
 | D1 | 9 variables (store and recall) usable in every app | DONE | ui/controller.js | tests/apps/calculate_sci.test.js |
 | D2 | Variable list screen | DONE | ui/controller.js | tests/apps/calculate_sci.test.js |
 | D3 | Function memory f(x) and g(x) | DONE | ui/controller.js | tests/apps/calculate_sci.test.js |
-| D4 | Call f(x)/g(x) from Table and Spreadsheet | IN PROGRESS | ui/controller.js | tests/apps/calculate_sci.test.js |
+| D4 | Call f(x)/g(x) from Table and Spreadsheet | DONE | apps/table.js, apps/spreadsheet.js, ui/controller.js | tests/apps/sheet_mathbox.test.js |
 | D5 | SOLVE function (any variable in an entered equation) | DONE | engine/evaluator/numerical.js, ui/controller.js | tests/apps/calculate_sci.test.js |
 | D6 | CATALOG menu (context-sensitive commands, functions, symbols) | DONE | ui/menus.js, ui/controller.js | tests/apps/calculate_sci.test.js |
 
@@ -171,23 +171,23 @@ Progress summary (update as you go): `117 / 167 done`
 
 | ID | Feature | Status | Module | Test |
 |---|---|---|---|---|
-| I1 | Grid of 5 columns x 45 rows | TODO | | |
-| I2 | Maximum 170 data items enforced | TODO | | |
-| I3 | Cell formulas referencing other cells | TODO | | |
-| I4 | Recursive formulas | TODO | | |
-| I5 | Fill-down / fill-right | TODO | | |
-| I6 | Statistic functions over ranges | TODO | | |
-| I7 | Call stored f(x) / g(x) from cells | TODO | | |
-| I8 | Copy / paste of cells | TODO | | |
+| I1 | Grid of 5 columns x 45 rows | DONE | apps/spreadsheet.js, ui/controller.js | tests/apps/sheet_mathbox.test.js |
+| I2 | Maximum 170 data items enforced | DONE | apps/spreadsheet.js, ui/controller.js | tests/apps/sheet_mathbox.test.js |
+| I3 | Cell formulas referencing other cells | DONE | apps/spreadsheet.js, ui/controller.js | tests/apps/sheet_mathbox.test.js |
+| I4 | Recursive formulas | DONE | apps/spreadsheet.js, ui/controller.js | tests/apps/sheet_mathbox.test.js |
+| I5 | Fill-down / fill-right | DONE | apps/spreadsheet.js, ui/controller.js | tests/apps/sheet_mathbox.test.js |
+| I6 | Statistic functions over ranges | DONE | apps/spreadsheet.js, ui/controller.js | tests/apps/sheet_mathbox.test.js |
+| I7 | Call stored f(x) / g(x) from cells | DONE | apps/spreadsheet.js, ui/controller.js | tests/apps/sheet_mathbox.test.js |
+| I8 | Copy / paste of cells | DONE | apps/spreadsheet.js, ui/controller.js | tests/apps/sheet_mathbox.test.js |
 
 ## J. Math Box app
 
 | ID | Feature | Status | Module | Test |
 |---|---|---|---|---|
-| J1 | Dice roll simulation (adjustable trials) | TODO | | |
-| J2 | Coin toss simulation (adjustable trials) | TODO | | |
-| J3 | Frequency and probability tables | TODO | | |
-| J4 | Result bar chart | TODO | | |
+| J1 | Dice roll simulation (adjustable trials) | DONE | apps/mathbox.js, ui/controller.js | tests/apps/sheet_mathbox.test.js |
+| J2 | Coin toss simulation (adjustable trials) | DONE | apps/mathbox.js, ui/controller.js | tests/apps/sheet_mathbox.test.js |
+| J3 | Frequency and probability tables | DONE | apps/mathbox.js, ui/controller.js | tests/apps/sheet_mathbox.test.js |
+| J4 | Result bar chart | DONE | apps/mathbox.js, ui/controller.js | tests/apps/sheet_mathbox.test.js |
 
 ## K. Graph plotting (extra feature beyond the real device)
 

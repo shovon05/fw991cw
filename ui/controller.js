@@ -122,6 +122,10 @@
       regType: "linear", predictXInput: "0", distType: "normCD", distParams: ["0", "1", "0", "1"],
       distActiveParam: 0, plotKind: "histogram",
     },
+
+    sheet: global.AppSpreadsheet ? global.AppSpreadsheet.createSpreadsheetState() : {},
+
+    mathbox: global.AppMathBox ? global.AppMathBox.createMathBoxState() : {},
   };
 
   function syncExprSnapshot() {
@@ -143,6 +147,7 @@
           functions: state.functions,
           history: state.history.slice(0, 50),
           statData: state.stat.data.slice(0, 200),
+          sheetCells: state.sheet.cells || {},
         })
       );
     } catch (_) {}
@@ -171,6 +176,10 @@
       if (Array.isArray(saved.statData)) {
         state.stat.data = saved.statData.filter((n) => typeof n === "number" && Number.isFinite(n));
       }
+      if (saved.sheetCells && typeof saved.sheetCells === "object" && global.AppSpreadsheet) {
+        state.sheet.cells = saved.sheetCells;
+        global.AppSpreadsheet.recalculate(state.sheet, ctx());
+      }
     } catch (_) {}
   }
 
@@ -197,6 +206,7 @@
       state.historyCursor = -1;
       state.stat.data = [];
       state.stat.input = "";
+      if (global.AppSpreadsheet) state.sheet = global.AppSpreadsheet.createSpreadsheetState();
       editor.clear(false);
       syncExprSnapshot();
       state.justEvaluated = false;
@@ -1006,7 +1016,105 @@
       return true;
     }
 
-    if (["SHEET", "MATHBOX", "GRAPH", "AUTH"].includes(state.app)) {
+    if (state.app === "SHEET") {
+      el.lcdOverlay.hidden = false;
+      el.screenMain.style.display = "none";
+      const sh = state.sheet;
+      const S = global.AppSpreadsheet;
+      const curKey = S.cellKey(sh.activeCol, sh.activeRow);
+      const curRaw = sh.input !== "" ? sh.input : (sh.cells[curKey] || "");
+      const used = S.countNonEmpty(sh.cells);
+      const startRow = Math.max(0, Math.min(sh.activeRow - 1, S.NUM_ROWS - 4));
+      const rowIndices = [startRow, startRow + 1, startRow + 2, startRow + 3].filter((r) => r < S.NUM_ROWS);
+      el.lcdOverlay.innerHTML = `
+        <div class="lcd-title">
+          <span>SHEET ${curKey}=${Core.escapeHtml(curRaw || "_")} (${used}/170)</span>
+          <span class="eqn-tabs">
+            <button type="button" class="eqn-tab" data-sh-act="copy">Copy</button>
+            <button type="button" class="eqn-tab" data-sh-act="paste">Paste</button>
+            <button type="button" class="eqn-tab" data-sh-act="filld">Fill↓</button>
+            <button type="button" class="eqn-tab" data-sh-act="fillr">Fill→</button>
+          </span>
+        </div>
+        ${sh.error ? `<div class="error">${Core.escapeHtml(sh.error)}</div>` : ""}
+        <table class="sheet-table">
+          <thead><tr><th></th>${S.COLS.map((c) => `<th>${c}</th>`).join("")}</tr></thead>
+          <tbody>
+            ${rowIndices.map((r) => `<tr><th>${r + 1}</th>${S.COLS.map((_, c) => {
+              const k = S.cellKey(c, r);
+              const isAct = c === sh.activeCol && r === sh.activeRow;
+              const val = k in sh.values ? (typeof sh.values[k] === "number" ? formatPlainNumber(sh.values[k]) : String(sh.values[k])) : "";
+              return `<td class="${isAct ? "active" : ""}" data-sh-cell="${c},${r}">${Core.escapeHtml(val)}</td>`;
+            }).join("")}</tr>`).join("")}
+          </tbody>
+        </table>`;
+      el.lcdOverlay.querySelectorAll("[data-sh-cell]").forEach((td) => {
+        td.addEventListener("click", () => {
+          const [c, r] = td.dataset.shCell.split(",").map(Number);
+          sh.activeCol = c; sh.activeRow = r; sh.input = ""; render();
+        });
+      });
+      el.lcdOverlay.querySelectorAll("[data-sh-act]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const act = b.dataset.shAct;
+          try {
+            if (act === "copy") { S.copyCell(sh); showToast("Cell Copied"); }
+            else if (act === "paste") { S.pasteCell(sh, ctx()); savePersistentState(); }
+            else if (act === "filld") { S.fillDown(sh, sh.activeCol, sh.activeRow, 4, ctx()); savePersistentState(); }
+            else if (act === "fillr") { S.fillRight(sh, sh.activeCol, sh.activeRow, 4, ctx()); savePersistentState(); }
+          } catch (e) { sh.error = e.message || "Error"; }
+          render();
+        });
+      });
+      return true;
+    }
+
+    if (state.app === "MATHBOX") {
+      el.lcdOverlay.hidden = false;
+      el.screenMain.style.display = "none";
+      const mb = state.mathbox;
+      const M = global.AppMathBox;
+      const res = mb.result;
+      const tableRows = res.rows.slice(0, 4);
+      el.lcdOverlay.innerHTML = `
+        <div class="lcd-title">
+          <span>MATH BOX (${mb.mode === "dice" ? `${mb.count}×Dice` : `${mb.count}×Coin`}, N=${mb.trials || 1})</span>
+          <span class="eqn-tabs">
+            <button type="button" class="eqn-tab ${mb.mode === "dice" ? "active" : ""}" data-mb-mode="dice">Dice</button>
+            <button type="button" class="eqn-tab ${mb.mode === "coin" ? "active" : ""}" data-mb-mode="coin">Coin</button>
+            <button type="button" class="eqn-tab" data-mb-view="1">${mb.view === "CHART" ? "Table" : "Chart"}</button>
+            <button type="button" class="eqn-tab" data-mb-run="1">Roll</button>
+          </span>
+        </div>
+        ${mb.view === "CHART"
+          ? `<div class="mathbox-plot-wrap">${M.renderBarChartSvg(res)}</div>`
+          : `<table class="lcd-table">
+              <thead><tr><th>Outcome</th><th>Freq</th><th>Prob</th></tr></thead>
+              <tbody>
+                ${tableRows.map((r) => `<tr><td>${Core.escapeHtml(r.label)}</td><td>${r.count}</td><td>${(r.prob * 100).toFixed(1)}%</td></tr>`).join("")}
+              </tbody>
+            </table>`}`;
+      el.lcdOverlay.querySelectorAll("[data-mb-mode]").forEach((b) => {
+        b.addEventListener("click", () => {
+          mb.mode = b.dataset.mbMode;
+          const n = Math.max(1, parseInt(mb.trials || "60", 10) || 60);
+          mb.result = mb.mode === "dice" ? M.simulateDice(n, mb.count) : M.simulateCoin(n, mb.count);
+          render();
+        });
+      });
+      el.lcdOverlay.querySelector("[data-mb-view]").addEventListener("click", () => {
+        mb.view = mb.view === "CHART" ? "TABLE" : "CHART";
+        render();
+      });
+      el.lcdOverlay.querySelector("[data-mb-run]").addEventListener("click", () => {
+        const n = Math.max(1, parseInt(mb.trials || "60", 10) || 60);
+        mb.result = mb.mode === "dice" ? M.simulateDice(n, mb.count) : M.simulateCoin(n, mb.count);
+        render();
+      });
+      return true;
+    }
+
+    if (["GRAPH", "AUTH"].includes(state.app)) {
       el.lcdOverlay.hidden = false;
       el.screenMain.style.display = "none";
       el.lcdOverlay.innerHTML = `
@@ -2027,6 +2135,57 @@
       }
     }
 
+    if (state.app === "SHEET" && !["shift", "alpha", "home", "ac", "historytoggle", "varstoggle", "helptoggle"].includes(action)) {
+      const sh = state.sheet;
+      const S = global.AppSpreadsheet;
+      if (action === "left") { sh.activeCol = (sh.activeCol + S.NUM_COLS - 1) % S.NUM_COLS; sh.input = ""; render(); return; }
+      if (action === "right") { sh.activeCol = (sh.activeCol + 1) % S.NUM_COLS; sh.input = ""; render(); return; }
+      if (action === "up") { sh.activeRow = (sh.activeRow + S.NUM_ROWS - 1) % S.NUM_ROWS; sh.input = ""; render(); return; }
+      if (action === "down") { sh.activeRow = (sh.activeRow + 1) % S.NUM_ROWS; sh.input = ""; render(); return; }
+      if (action === "del") {
+        if (sh.input.length > 0) sh.input = sh.input.slice(0, -1);
+        else { S.setCell(sh, sh.activeCol, sh.activeRow, ""); S.recalculate(sh, ctx()); savePersistentState(); }
+        render();
+        return;
+      }
+      if (action === "digit" || action === "dot" || action === "sub") {
+        sh.input += action === "digit" ? payload : action === "dot" ? "." : "-";
+        render();
+        return;
+      }
+      if (action === "equals") {
+        try {
+          if (sh.input !== "") {
+            S.setCell(sh, sh.activeCol, sh.activeRow, sh.input);
+            sh.input = "";
+            S.recalculate(sh, ctx());
+            savePersistentState();
+          } else {
+            S.recalculate(sh, ctx());
+          }
+          sh.activeRow = (sh.activeRow + 1) % S.NUM_ROWS;
+        } catch (e) {
+          sh.error = e.message || "Error";
+        }
+        render();
+        return;
+      }
+    }
+
+    if (state.app === "MATHBOX" && !["shift", "alpha", "home", "ac", "historytoggle", "varstoggle", "helptoggle"].includes(action)) {
+      const mb = state.mathbox;
+      const M = global.AppMathBox;
+      if (action === "digit") { mb.trials = mb.trials === "0" ? payload : mb.trials + payload; render(); return; }
+      if (action === "del") { mb.trials = mb.trials.length > 1 ? mb.trials.slice(0, -1) : "1"; render(); return; }
+      if (action === "left" || action === "right") { mb.view = mb.view === "CHART" ? "TABLE" : "CHART"; render(); return; }
+      if (action === "equals") {
+        const n = Math.max(1, parseInt(mb.trials || "60", 10) || 60);
+        mb.result = mb.mode === "dice" ? M.simulateDice(n, mb.count) : M.simulateCoin(n, mb.count);
+        render();
+        return;
+      }
+    }
+
     if (state.app === "STAT" && !["shift", "alpha", "home", "ac", "historytoggle", "varstoggle", "helptoggle"].includes(action)) {
       const stState = state.stat;
       if (stState.mode === "DIST") {
@@ -2673,7 +2832,17 @@
       }
     }
 
-    if (k === "Enter" || k === "=") { e.preventDefault(); flashAction("equals"); handleAction("equals"); return; }
+    const typingLiteralEq =
+      k === "=" &&
+      (state.overlay === "SOLVE" ||
+        state.app === "SHEET" ||
+        (state.app === "EQN" && state.eqn.type === "solver"));
+    if (k === "Enter" || (k === "=" && !typingLiteralEq)) {
+      e.preventDefault();
+      flashAction("equals");
+      handleAction("equals");
+      return;
+    }
     if (k === "Backspace") { e.preventDefault(); flashAction("del"); handleAction("del"); return; }
     if (k === "Escape") {
       if (el.helpPanel.classList.contains("open") || el.historyPanel.classList.contains("open") || el.varsPanel.classList.contains("open")) {
@@ -2743,6 +2912,14 @@
       }
       if (/^[a-zA-Z]$/.test(k) && (state.baseN.base !== 16 || !/^[a-fA-F]$/.test(k))) {
         state.baseN.expr = state.baseN.expr === "0" ? k.toUpperCase() : state.baseN.expr + k.toUpperCase();
+        render();
+        return;
+      }
+    }
+
+    if (state.app === "SHEET" && !state.overlay) {
+      if (k.length === 1 && /^[a-zA-Z0-9.=+\-*/^():$,]$/.test(k)) {
+        state.sheet.input += k;
         render();
         return;
       }
