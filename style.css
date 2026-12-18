@@ -1091,6 +1091,123 @@ kbd {
   color: #f0f1f4;
 }
 
+.graph-drawer {
+  width: 420px;
+  max-height: 760px;
+}
+
+.graph-canvas-wrap {
+  background: #ffffff;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid #353740;
+}
+
+.graph-canvas-wrap canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.graph-status {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: #a9e34b;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 6px;
+  padding: 4px 8px;
+  min-height: 22px;
+}
+
+.graph-expr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 130px;
+  overflow-y: auto;
+}
+
+.graph-expr-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.graph-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.graph-type-sel {
+  background: #2b2d36;
+  color: #eceef2;
+  border: 1px solid #40434f;
+  border-radius: 5px;
+  font-size: 10.5px;
+  padding: 3px 4px;
+}
+
+.graph-expr-inp {
+  flex: 1;
+  min-width: 0;
+  background: #141519;
+  color: #f3f5f8;
+  border: 1px solid #3a3d47;
+  border-radius: 6px;
+  padding: 4px 7px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+.graph-toolbar,
+.graph-analyze-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.graph-window-grid,
+.graph-params {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.graph-window-grid label,
+.graph-params label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 10.5px;
+  color: #a6aab5;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+
+.graph-window-grid input,
+.graph-params input {
+  width: 54px;
+  background: #141519;
+  color: #eef0f4;
+  border: 1px solid #3a3d47;
+  border-radius: 4px;
+  padding: 2px 4px;
+  font-size: 11px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+
+.graph-analyze-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 /* ---------------------------------------------------------------------
    Footer Disclaimer & Responsive Rules
    --------------------------------------------------------------------- */

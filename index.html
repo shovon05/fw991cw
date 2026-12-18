@@ -29,6 +29,7 @@
 
       <div class="top-tools">
         <button class="tool-btn" id="powerToggle" type="button" title="Simulate Power Off / Wake" aria-label="Toggle standby power">⏻</button>
+        <button class="tool-btn" id="graphToggle" type="button" title="Graph Plotter (On-Screen)" aria-label="Toggle graph panel">📈</button>
         <button class="tool-btn" id="varsToggle" type="button" title="Variables &amp; Memory (A–F, x, y, M)" aria-label="Toggle variables panel">x</button>
         <button class="tool-btn" id="historyToggle" type="button" title="Calculation history (↑ / ↓)" aria-label="Toggle calculation history">⏱</button>
         <button class="tool-btn" id="helpToggle" type="button" title="Keyboard shortcuts (?)" aria-label="Toggle keyboard shortcuts">?</button>
@@ -250,6 +251,57 @@
     <div class="vars-grid" id="varsList"></div>
   </aside>
 
+  <aside class="side-drawer graph-drawer" id="graphPanel" aria-label="Function Graph">
+    <div class="drawer-header">
+      <span>Graph Plotter</span>
+      <div class="drawer-actions">
+        <button class="drawer-btn" id="graphAddPlot" type="button">+ Plot</button>
+        <button class="drawer-btn" id="graphExportSvg" type="button">SVG</button>
+        <button class="drawer-btn" id="graphExportPng" type="button">PNG</button>
+        <button class="drawer-close" type="button" data-close-drawer="graphPanel" aria-label="Close graph">✕</button>
+      </div>
+    </div>
+    <div class="graph-canvas-wrap">
+      <canvas id="graphCanvas" width="380" height="240"></canvas>
+    </div>
+    <div class="graph-status" id="graphStatus">Drag to pan • Wheel to zoom</div>
+    <div class="graph-expr-list" id="graphExprList"></div>
+    <div class="graph-toolbar">
+      <button type="button" class="drawer-btn" id="graphZoomIn">+</button>
+      <button type="button" class="drawer-btn" id="graphZoomOut">−</button>
+      <button type="button" class="drawer-btn" id="graphAutoFit">Auto Y</button>
+      <button type="button" class="drawer-btn" id="graphReset">Reset</button>
+      <button type="button" class="drawer-btn" id="graphToggleGrid">Grid</button>
+      <button type="button" class="drawer-btn" id="graphToggleAxes">Axes</button>
+      <button type="button" class="drawer-btn" id="graphToggleTrace">Trace</button>
+      <button type="button" class="drawer-btn" id="graphToggleStat">Stat</button>
+    </div>
+    <div class="graph-window-grid">
+      <label>xmin<input id="gw-xmin" type="number" step="any" value="-10"></label>
+      <label>xmax<input id="gw-xmax" type="number" step="any" value="10"></label>
+      <label>ymin<input id="gw-ymin" type="number" step="any" value="-6.5"></label>
+      <label>ymax<input id="gw-ymax" type="number" step="any" value="6.5"></label>
+      <label>xscl<input id="gw-xscale" type="number" step="any" value="2"></label>
+      <label>yscl<input id="gw-yscale" type="number" step="any" value="2"></label>
+    </div>
+    <div class="graph-analyze-row">
+      <div class="graph-params">
+        <label>x₀<input id="graphParamX" type="number" step="any" value="1"></label>
+        <label>a<input id="graphParamA" type="number" step="any" value="0"></label>
+        <label>b<input id="graphParamB" type="number" step="any" value="2"></label>
+      </div>
+      <div class="graph-analyze-btns">
+        <button type="button" class="drawer-btn" data-graph-analyze="roots">Roots</button>
+        <button type="button" class="drawer-btn" data-graph-analyze="extrema">Min/Max</button>
+        <button type="button" class="drawer-btn" data-graph-analyze="yint">Y-Int</button>
+        <button type="button" class="drawer-btn" data-graph-analyze="intersect">Intsct</button>
+        <button type="button" class="drawer-btn" data-graph-analyze="value">f(x₀)</button>
+        <button type="button" class="drawer-btn" data-graph-analyze="tangent">f'(x₀)</button>
+        <button type="button" class="drawer-btn" data-graph-analyze="integral">∫[a,b]</button>
+      </div>
+    </div>
+  </aside>
+
   <aside class="side-drawer" id="helpPanel" aria-label="Keyboard Shortcuts">
     <div class="drawer-header">
       <span>Keyboard Shortcuts</span>
@@ -325,6 +377,10 @@
 <script src="apps/statistics.js"></script>
 <script src="apps/spreadsheet.js"></script>
 <script src="apps/mathbox.js"></script>
+<script src="graph/sampler.js"></script>
+<script src="graph/analyzer.js"></script>
+<script src="graph/renderer.js"></script>
+<script src="ui/graph_ui.js"></script>
 <script src="ui/editor2d.js"></script>
 <script src="ui/menus.js"></script>
 <script src="ui/controller.js"></script>

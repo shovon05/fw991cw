@@ -119,6 +119,7 @@
       { label: "Prime Factor", action: "primefact", hint: "Factorize result", cat: "TOOLS" },
       { label: "SOLVE (eq)", action: "opensolve", hint: "Numerical equation solver", cat: "TOOLS" },
       { label: "Define f(x)/g(x)", action: "openfunc", hint: "Edit function memory", cat: "TOOLS" },
+      { label: "Plot in Graph", action: "sendtograph", hint: "Send expr/f(x) to Graph", cat: "TOOLS" },
     ];
 
     const cmplxItems = [

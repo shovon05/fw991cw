@@ -280,9 +280,38 @@
     varsToggle: document.getElementById("varsToggle"),
     clearVars: document.getElementById("clearVars"),
 
+    graphPanel: document.getElementById("graphPanel"),
+    graphToggle: document.getElementById("graphToggle"),
+
     helpPanel: document.getElementById("helpPanel"),
     helpToggle: document.getElementById("helpToggle"),
   };
+
+  function getStatOverlayData() {
+    if (!state.stat.data.length) return null;
+    const x = state.stat.data.slice();
+    const y = state.stat.yData.length === x.length ? state.stat.yData.slice() : null;
+    let reg = null;
+    if (y && x.length >= 2 && global.AppStatistics) {
+      try {
+        const freqs = state.stat.useFreq && state.stat.freq.length === x.length ? state.stat.freq : null;
+        reg = global.AppStatistics.fitRegression(state.stat.regType, x, y, freqs);
+      } catch (_) {}
+    }
+    return { xs: x, ys: y, reg };
+  }
+
+  function onGraphResultToCalc(val) {
+    if (typeof val === "number" && Number.isFinite(val)) {
+      state.ans = val;
+      state.lastResultValue = val;
+      renderVarsPanel();
+    }
+  }
+
+  const graphCtrl = global.UiGraph
+    ? global.UiGraph.createGraphController(ctx, getStatOverlayData, onGraphResultToCalc)
+    : null;
 
   let toastTimer = null;
   function showToast(msg) {
@@ -650,6 +679,7 @@
           <div class="lcd-title"><span>EQUATION / SOLVER</span><span class="lcd-hint">◀▶ field • EXE solve</span></div>
           <div class="eqn-tabs">
             ${tabs.map(([t, lbl]) => `<button type="button" class="eqn-tab ${state.eqn.type === t ? "active" : ""}" data-eqn-type="${t}">${lbl}</button>`).join("")}
+            <button type="button" class="eqn-tab" data-eqn-graph="1">→Graph</button>
           </div>
           <div class="eqn-fields">
             ${fields.map((f, idx) => `<span class="eqn-field ${sv.activeField === idx ? "active" : ""}" data-solve-idx="${idx}"><strong>${f.label}:</strong>${Core.escapeHtml(f.val || "_")}</span>`).join("")}
@@ -663,6 +693,8 @@
         el.lcdOverlay.querySelectorAll("[data-solve-idx]").forEach((f) => {
           f.addEventListener("click", () => { sv.activeField = Number(f.dataset.solveIdx); render(); });
         });
+        const gBtn = el.lcdOverlay.querySelector("[data-eqn-graph]");
+        if (gBtn) gBtn.addEventListener("click", () => sendEqnToGraph());
         return true;
       }
       const names = eqnFieldNames(state.eqn.type);
@@ -670,6 +702,7 @@
         <div class="lcd-title"><span>EQUATION SOLVER</span><span class="lcd-hint">◀▶ field • EXE solve</span></div>
         <div class="eqn-tabs">
           ${tabs.map(([t, lbl]) => `<button type="button" class="eqn-tab ${state.eqn.type === t ? "active" : ""}" data-eqn-type="${t}">${lbl}</button>`).join("")}
+          <button type="button" class="eqn-tab" data-eqn-graph="1">→Graph</button>
         </div>
         <div class="eqn-fields">
           ${names.map((nm, idx) => `
@@ -687,6 +720,8 @@
       el.lcdOverlay.querySelectorAll("[data-eqn-idx]").forEach((f) => {
         f.addEventListener("click", () => { state.eqn.activeField = Number(f.dataset.eqnIdx); render(); });
       });
+      const gBtn = el.lcdOverlay.querySelector("[data-eqn-graph]");
+      if (gBtn) gBtn.addEventListener("click", () => sendEqnToGraph());
       return true;
     }
 
@@ -708,6 +743,7 @@
           <span class="eqn-tabs">
             <button type="button" class="eqn-tab" data-tbl-link="1">f/g mem</button>
             <button type="button" class="eqn-tab" data-tbl-export="1">Export CSV</button>
+            <button type="button" class="eqn-tab" data-tbl-graph="1">→Graph</button>
           </span>
         </div>
         <div class="eqn-fields">
@@ -738,6 +774,12 @@
       if (expBtn) {
         expBtn.addEventListener("click", () => exportTableUI());
       }
+      const tblGBtn = el.lcdOverlay.querySelector("[data-tbl-graph]");
+      if (tblGBtn && graphCtrl) {
+        tblGBtn.addEventListener("click", () => {
+          graphCtrl.sendFunctions([t.fExpr, t.gExpr].filter(Boolean), true);
+        });
+      }
       return true;
     }
 
@@ -753,6 +795,7 @@
           <span class="eqn-tabs">
             ${tabs.map(([m, l]) => `<button type="button" class="eqn-tab ${stState.mode === m ? "active" : ""}" data-stat-mode="${m}">${l}</button>`).join("")}
             <button type="button" class="eqn-tab ${stState.useFreq ? "active" : ""}" data-stat-freq="1">Freq:${stState.useFreq ? "On" : "Off"}</button>
+            <button type="button" class="eqn-tab" data-stat-graph="1">→Graph</button>
           </span>
         </div>`;
 
@@ -877,6 +920,15 @@
       el.lcdOverlay.querySelectorAll("[data-plot-kind]").forEach((b) => {
         b.addEventListener("click", () => { stState.plotKind = b.dataset.plotKind; render(); });
       });
+      const stGBtn = el.lcdOverlay.querySelector("[data-stat-graph]");
+      if (stGBtn && graphCtrl) {
+        stGBtn.addEventListener("click", () => {
+          graphCtrl.graphState.showStatOverlay = true;
+          if (el.graphPanel) el.graphPanel.classList.add("open");
+          if (el.graphToggle) el.graphToggle.classList.add("active");
+          graphCtrl.renderNow();
+        });
+      }
       return true;
     }
 
@@ -1114,7 +1166,46 @@
       return true;
     }
 
-    if (["GRAPH", "AUTH"].includes(state.app)) {
+    if (state.app === "GRAPH") {
+      el.lcdOverlay.hidden = false;
+      el.screenMain.style.display = "none";
+      const plots = graphCtrl ? graphCtrl.graphState.plots : [];
+      const summary = graphCtrl ? graphCtrl.graphState.analysis.summary : "";
+      el.lcdOverlay.innerHTML = `
+        <div class="lcd-title">
+          <span>GRAPH (${plots.length} plots)</span>
+          <span class="eqn-tabs">
+            <button type="button" class="eqn-tab" data-gr-act="open">Plotter</button>
+            <button type="button" class="eqn-tab" data-gr-act="fg">Use f/g</button>
+            <button type="button" class="eqn-tab" data-gr-act="roots">Roots</button>
+            <button type="button" class="eqn-tab" data-gr-act="extrema">Extrema</button>
+            <button type="button" class="eqn-tab" data-gr-act="autofit">Auto Y</button>
+          </span>
+        </div>
+        <div class="lcd-list">
+          ${plots.map((p) => `<div class="lcd-row"><span>${Core.escapeHtml(p.type)}: ${Core.escapeHtml(p.expr)}</span><span class="lcd-meta">${p.visible ? "ON" : "OFF"}</span></div>`).join("")}
+        </div>
+        <div class="lcd-hint">${Core.escapeHtml(summary || "Use Graph Plotter drawer to edit curves, pan, zoom, and analyze.")}</div>`;
+      el.lcdOverlay.querySelectorAll("[data-gr-act]").forEach((b) => {
+        b.addEventListener("click", () => {
+          if (!graphCtrl) return;
+          const act = b.dataset.grAct;
+          if (act === "open") {
+            if (el.graphPanel) el.graphPanel.classList.add("open");
+            if (el.graphToggle) el.graphToggle.classList.add("active");
+            graphCtrl.renderNow();
+          } else if (act === "fg") {
+            graphCtrl.sendFunctions([state.functions.f, state.functions.g].filter(Boolean), true);
+          } else if (act === "roots") graphCtrl.runAnalysis("roots");
+          else if (act === "extrema") graphCtrl.runAnalysis("extrema");
+          else if (act === "autofit") graphCtrl.autoFit();
+          render();
+        });
+      });
+      return true;
+    }
+
+    if (state.app === "AUTH") {
       el.lcdOverlay.hidden = false;
       el.screenMain.style.display = "none";
       el.lcdOverlay.innerHTML = `
@@ -1449,6 +1540,13 @@
     state.stoPending = false;
     if (appId === "EQN" && state.eqn.solutions.length === 0) solveEqn();
     if (appId === "TABLE" && state.table.rows.length === 0) buildTable();
+    if (appId === "GRAPH" && graphCtrl) {
+      [el.historyPanel, el.varsPanel, el.helpPanel].forEach((p) => p && p.classList.remove("open"));
+      [el.historyToggle, el.varsToggle, el.helpToggle].forEach((b) => b && b.classList.remove("active"));
+      if (el.graphPanel) el.graphPanel.classList.add("open");
+      if (el.graphToggle) el.graphToggle.classList.add("active");
+      graphCtrl.renderNow();
+    }
     render();
   }
 
@@ -1505,6 +1603,13 @@
     }
     if (item.action === "openfunc") {
       state.overlay = "FUNC";
+      render();
+      return;
+    }
+    if (item.action === "sendtograph") {
+      const cur = editor.toEngineString().trim();
+      const expr = cur || state.functions.f || "x^2";
+      if (graphCtrl) graphCtrl.sendFunctions([expr], true);
       render();
       return;
     }
@@ -1693,6 +1798,36 @@
     else state.eqn.solutions = global.AppEquation.solveLinear([vals.slice(0, 5), vals.slice(5, 10), vals.slice(10, 15), vals.slice(15, 20)], s);
   }
 
+  function sendEqnToGraph() {
+    if (!graphCtrl) return;
+    let expr = "x^2";
+    if (state.eqn.type === "solver") {
+      const raw = (state.solveState.expr || "x^2-2=0").trim();
+      if (raw.includes("=")) {
+        const parts = raw.split("=");
+        expr = `(${parts[0]})-(${parts.slice(1).join("=")})`;
+      } else {
+        expr = raw;
+      }
+    } else if (state.eqn.type === "quad") {
+      const [a, b, c] = state.eqn.fields;
+      expr = `(${a || 0})*x^2+(${b || 0})*x+(${c || 0})`;
+    } else if (state.eqn.type === "cubic") {
+      const [a, b, c, d] = state.eqn.fields;
+      expr = `(${a || 0})*x^3+(${b || 0})*x^2+(${c || 0})*x+(${d || 0})`;
+    } else if (state.eqn.type === "quartic") {
+      const [a, b, c, d, e] = state.eqn.fields;
+      expr = `(${a || 0})*x^4+(${b || 0})*x^3+(${c || 0})*x^2+(${d || 0})*x+(${e || 0})`;
+    } else if (state.eqn.type === "lin2") {
+      const [a1, b1, c1, a2, b2, c2] = state.eqn.fields.map((v) => v || "0");
+      const e1 = `((${c1})-(${a1})*x)/(${b1})`;
+      const e2 = `((${c2})-(${a2})*x)/(${b2})`;
+      graphCtrl.sendFunctions([e1, e2], true);
+      return;
+    }
+    graphCtrl.sendFunctions([expr], true);
+  }
+
   function advanceOrSolveEqn() {
     solveEqn();
     if (state.eqn.type !== "solver") {
@@ -1765,11 +1900,12 @@
 
   function toggleDrawer(panelEl, toggleBtn) {
     const willOpen = !panelEl.classList.contains("open");
-    [el.historyPanel, el.varsPanel, el.helpPanel].forEach((p) => p && p.classList.remove("open"));
-    [el.historyToggle, el.varsToggle, el.helpToggle].forEach((b) => b && b.classList.remove("active"));
+    [el.historyPanel, el.varsPanel, el.graphPanel, el.helpPanel].forEach((p) => p && p.classList.remove("open"));
+    [el.historyToggle, el.varsToggle, el.graphToggle, el.helpToggle].forEach((b) => b && b.classList.remove("active"));
     if (willOpen) {
       panelEl.classList.add("open");
       if (toggleBtn) toggleBtn.classList.add("active");
+      if (panelEl === el.graphPanel && graphCtrl) graphCtrl.renderNow();
     }
   }
 
@@ -2523,6 +2659,9 @@
       case "varstoggle":
         toggleDrawer(el.varsPanel, el.varsToggle);
         return;
+      case "graphtoggle":
+        toggleDrawer(el.graphPanel, el.graphToggle);
+        return;
       case "helptoggle":
         toggleDrawer(el.helpPanel, el.helpToggle);
         return;
@@ -2728,6 +2867,7 @@
 
   el.historyToggle.addEventListener("click", () => handleAction("historytoggle"));
   if (el.varsToggle) el.varsToggle.addEventListener("click", () => handleAction("varstoggle"));
+  if (el.graphToggle) el.graphToggle.addEventListener("click", () => handleAction("graphtoggle"));
   if (el.helpToggle) el.helpToggle.addEventListener("click", () => handleAction("helptoggle"));
 
   el.clearHistory.addEventListener("click", (e) => {
@@ -2751,7 +2891,7 @@
     btn.addEventListener("click", () => {
       const target = document.getElementById(btn.dataset.closeDrawer);
       if (target) target.classList.remove("open");
-      [el.historyToggle, el.varsToggle, el.helpToggle].forEach((b) => b && b.classList.remove("active"));
+      [el.historyToggle, el.varsToggle, el.graphToggle, el.helpToggle].forEach((b) => b && b.classList.remove("active"));
     });
   });
 
@@ -2847,7 +2987,7 @@
     if (k === "Escape") {
       if (el.helpPanel.classList.contains("open") || el.historyPanel.classList.contains("open") || el.varsPanel.classList.contains("open")) {
         [el.historyPanel, el.varsPanel, el.helpPanel].forEach((p) => p && p.classList.remove("open"));
-        [el.historyToggle, el.varsToggle, el.helpToggle].forEach((b) => b && b.classList.remove("active"));
+        [el.historyToggle, el.varsToggle, el.graphToggle, el.helpToggle].forEach((b) => b && b.classList.remove("active"));
         return;
       }
       flashAction("ac");
@@ -3071,5 +3211,6 @@
   global.settingsStore = settingsStore;
   global.ctx = ctx;
   global.handleAction = handleAction;
+  global.graphCtrl = graphCtrl;
   global.formatNumber = (x) => Core.formatNumber(x, settingsStore.get()).html;
 })(typeof globalThis !== "undefined" ? globalThis : window);

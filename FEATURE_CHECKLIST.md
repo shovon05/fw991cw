@@ -6,7 +6,7 @@ How to use this file:
 - Fill in the **Module** (file/folder) and **Test** (test name/file) columns when you finish an item.
 - Keep this file updated continuously; it is the progress record that lets any session resume.
 
-Progress summary (update as you go): `130 / 167 done`
+Progress summary (update as you go): `158 / 167 done`
 
 ---
 
@@ -193,33 +193,33 @@ Progress summary (update as you go): `130 / 167 done`
 
 | ID | Feature | Status | Module | Test |
 |---|---|---|---|---|
-| K1 | Plot y = f(x) using the shared engine parser | TODO | | |
-| K2 | Multiple simultaneous functions with distinct colors | TODO | | |
-| K3 | Parametric curves | TODO | | |
-| K4 | Polar curves | TODO | | |
-| K5 | Implicit equations (e.g. x² + y² = 25) | TODO | | |
-| K6 | Inequality region shading | TODO | | |
-| K7 | Piecewise functions | TODO | | |
-| K8 | Statistical plot overlay (scatter + regression curve) | TODO | | |
-| K9 | Pan | TODO | | |
-| K10 | Zoom (wheel, pinch, buttons) | TODO | | |
-| K11 | Auto-fit window | TODO | | |
-| K12 | Manual window settings (Xmin, Xmax, Ymin, Ymax, scale) | TODO | | |
-| K13 | Grid and axes toggles, reset view | TODO | | |
-| K14 | Trace mode with live (x, y) coordinates | TODO | | |
-| K15 | Find roots / zeros | TODO | | |
-| K16 | Find local minimum / maximum | TODO | | |
-| K17 | Find y-intercept | TODO | | |
-| K18 | Find intersection of two curves | TODO | | |
-| K19 | Value at x | TODO | | |
-| K20 | Derivative at a point with tangent line | TODO | | |
-| K21 | Definite integral with shaded area | TODO | | |
-| K22 | Discontinuity / asymptote handling (no false connecting lines) | TODO | | |
-| K23 | Domain-error handling and steep-function sampling | TODO | | |
-| K24 | Send functions from Calculate / Table / Equation / Statistics to Graph | TODO | | |
-| K25 | Export graph as PNG | TODO | | |
-| K26 | Export graph as SVG | TODO | | |
-| K27 | Smooth performance (target 60 fps pan/zoom) | TODO | | |
+| K1 | Plot y = f(x) using the shared engine parser | DONE | graph/sampler.js, graph/renderer.js, ui/graph_ui.js | tests/graph/graph.test.js |
+| K2 | Multiple simultaneous functions with distinct colors | DONE | graph/renderer.js, ui/graph_ui.js | tests/graph/graph.test.js |
+| K3 | Parametric curves | DONE | graph/sampler.js, graph/renderer.js | tests/graph/graph.test.js |
+| K4 | Polar curves | DONE | graph/sampler.js, graph/renderer.js | tests/graph/graph.test.js |
+| K5 | Implicit equations (e.g. x² + y² = 25) | DONE | graph/sampler.js, graph/renderer.js | tests/graph/graph.test.js |
+| K6 | Inequality region shading | DONE | graph/sampler.js, graph/renderer.js | tests/graph/graph.test.js |
+| K7 | Piecewise functions | DONE | graph/sampler.js | tests/graph/graph.test.js |
+| K8 | Statistical plot overlay (scatter + regression curve) | DONE | graph/renderer.js, ui/controller.js | tests/graph/graph.test.js |
+| K9 | Pan | DONE | ui/graph_ui.js | tests/graph/graph.test.js |
+| K10 | Zoom (wheel, pinch, buttons) | DONE | ui/graph_ui.js | tests/graph/graph.test.js |
+| K11 | Auto-fit window | DONE | graph/analyzer.js, ui/graph_ui.js | tests/graph/graph.test.js |
+| K12 | Manual window settings (Xmin, Xmax, Ymin, Ymax, scale) | DONE | graph/renderer.js, ui/graph_ui.js | tests/graph/graph.test.js |
+| K13 | Grid and axes toggles, reset view | DONE | graph/renderer.js, ui/graph_ui.js | tests/graph/graph.test.js |
+| K14 | Trace mode with live (x, y) coordinates | DONE | graph/renderer.js, ui/graph_ui.js | tests/graph/graph.test.js |
+| K15 | Find roots / zeros | DONE | graph/analyzer.js, ui/graph_ui.js | tests/graph/graph.test.js |
+| K16 | Find local minimum / maximum | DONE | graph/analyzer.js, ui/graph_ui.js | tests/graph/graph.test.js |
+| K17 | Find y-intercept | DONE | graph/analyzer.js, ui/graph_ui.js | tests/graph/graph.test.js |
+| K18 | Find intersection of two curves | DONE | graph/analyzer.js, ui/graph_ui.js | tests/graph/graph.test.js |
+| K19 | Value at x | DONE | graph/analyzer.js, ui/graph_ui.js | tests/graph/graph.test.js |
+| K20 | Derivative at a point with tangent line | DONE | graph/analyzer.js, graph/renderer.js, ui/graph_ui.js | tests/graph/graph.test.js |
+| K21 | Definite integral with shaded area | DONE | graph/analyzer.js, graph/renderer.js, ui/graph_ui.js | tests/graph/graph.test.js |
+| K22 | Discontinuity / asymptote handling (no false connecting lines) | DONE | graph/sampler.js | tests/graph/graph.test.js |
+| K23 | Domain-error handling and steep-function sampling | DONE | graph/sampler.js | tests/graph/graph.test.js |
+| K24 | Send functions from Calculate / Table / Equation / Statistics to Graph | DONE | ui/controller.js, ui/graph_ui.js | tests/graph/graph.test.js |
+| K25 | Export graph as PNG | DONE | graph/renderer.js, ui/graph_ui.js | tests/graph/graph.test.js |
+| K26 | Export graph as SVG | DONE | graph/renderer.js, ui/graph_ui.js | tests/graph/graph.test.js |
+| K27 | Smooth performance (target 60 fps pan/zoom) | DONE | ui/graph_ui.js | tests/graph/graph.test.js |
 
 ## L. Connectivity and extras
 
@@ -235,7 +235,7 @@ Progress summary (update as you go): `130 / 167 done`
 |---|---|---|---|---|
 | M1 | Engine unit tests with reference values for all numerical features | TODO | | |
 | M2 | Integration tests per app (key sequences -> display output) | TODO | | |
-| M3 | Graph tests (sampling, asymptotes, root/intersection accuracy, export) | TODO | | |
+| M3 | Graph tests (sampling, asymptotes, root/intersection accuracy, export) | DONE | tests/graph/graph.test.js | tests/graph/graph.test.js |
 | M4 | One-command test run documented in README | TODO | | |
 | M5 | Lint and format passing | DONE | eslint.config.mjs | npm run lint |
 | M6 | README: features, key map, how to run, how to test | TODO | | |
