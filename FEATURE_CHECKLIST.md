@@ -6,7 +6,7 @@ How to use this file:
 - Fill in the **Module** (file/folder) and **Test** (test name/file) columns when you finish an item.
 - Keep this file updated continuously; it is the progress record that lets any session resume.
 
-Progress summary (update as you go): `0 / 167 done`
+Progress summary (update as you go): `1 / 167 done`
 
 ---
 
@@ -22,18 +22,18 @@ Progress summary (update as you go): `0 / 167 done`
 | A6 | On-screen keypad with SHIFT and ALPHA layers | TODO | | |
 | A7 | Physical keyboard mapping | TODO | | |
 | A8 | Fast typing (rapid key input, no dropped keys) | TODO | | |
-| A9 | Number format: Fix | TODO | | |
-| A10 | Number format: Sci | TODO | | |
-| A11 | Number format: Norm 1 / Norm 2 | TODO | | |
-| A12 | Engineering notation | TODO | | |
-| A13 | Engineering symbols (k, M, G, m, u, n, p...) | TODO | | |
-| A14 | Angle unit: Degree / Radian / Gradian | TODO | | |
-| A15 | Improper / mixed fraction display setting | TODO | | |
-| A16 | Digit separator setting | TODO | | |
-| A17 | 10 + 2 digit display behavior (10 mantissa digits, 2 exponent digits) | TODO | | |
-| A18 | Fraction <-> decimal conversion | TODO | | |
-| A19 | Exact <-> decimal toggle (S<>D) | TODO | | |
-| A20 | Sexagesimal (DMS) <-> decimal conversion | TODO | | |
+| A9 | Number format: Fix | IN PROGRESS | engine/format/formatter.js | tests/engine/formatter_settings.test.js |
+| A10 | Number format: Sci | IN PROGRESS | engine/format/formatter.js | tests/engine/formatter_settings.test.js |
+| A11 | Number format: Norm 1 / Norm 2 | IN PROGRESS | engine/format/formatter.js | tests/engine/formatter_settings.test.js |
+| A12 | Engineering notation | IN PROGRESS | engine/format/formatter.js | tests/engine/formatter_settings.test.js |
+| A13 | Engineering symbols (k, M, G, m, u, n, p...) | IN PROGRESS | engine/format/formatter.js | tests/engine/formatter_settings.test.js |
+| A14 | Angle unit: Degree / Radian / Gradian | IN PROGRESS | engine/settings/settings.js | tests/engine/formatter_settings.test.js |
+| A15 | Improper / mixed fraction display setting | IN PROGRESS | engine/format/formatter.js | tests/engine/formatter_settings.test.js |
+| A16 | Digit separator setting | IN PROGRESS | engine/format/formatter.js | tests/engine/formatter_settings.test.js |
+| A17 | 10 + 2 digit display behavior (10 mantissa digits, 2 exponent digits) | IN PROGRESS | engine/format/formatter.js | tests/engine/formatter_settings.test.js |
+| A18 | Fraction <-> decimal conversion | IN PROGRESS | engine/format/formatter.js | tests/engine/formatter_settings.test.js |
+| A19 | Exact <-> decimal toggle (S<>D) | IN PROGRESS | engine/numbers/symbolic.js | tests/engine/numbers.test.js |
+| A20 | Sexagesimal (DMS) <-> decimal conversion | IN PROGRESS | engine/format/formatter.js | tests/engine/formatter_settings.test.js |
 | A21 | Auto power-off simulation | TODO | | |
 | A22 | Memory protection (state persisted across reloads) | TODO | | |
 | A23 | Reset function (clears variables, settings, data) | TODO | | |
@@ -43,25 +43,25 @@ Progress summary (update as you go): `0 / 167 done`
 
 | ID | Feature | Status | Module | Test |
 |---|---|---|---|---|
-| B1 | Basic arithmetic with correct operator precedence | TODO | | |
-| B2 | Implicit multiplication (2π, 3(4+1), 2sin30) | TODO | | |
-| B3 | Bracket calculation (deep nesting) | TODO | | |
-| B4 | Fraction calculation (exact, arbitrary size) | TODO | | |
-| B5 | Degree-minute-second calculation | TODO | | |
-| B6 | Reciprocal | TODO | | |
-| B7 | Percent calculation | TODO | | |
-| B8 | Ratio calculation (a:b = c:x) | TODO | | |
-| B9 | Factorial | TODO | | |
-| B10 | π constant and calculation with π | TODO | | |
-| B11 | Calculation with √ and π (exact symbolic results) | TODO | | |
-| B12 | Rounding function (Rnd) | TODO | | |
-| B13 | Negative sign handling | TODO | | |
+| B1 | Basic arithmetic with correct operator precedence | IN PROGRESS | engine/parser/parser.js | tests/engine/parser_evaluator.test.js |
+| B2 | Implicit multiplication (2π, 3(4+1), 2sin30) | IN PROGRESS | engine/parser/parser.js | tests/engine/parser_evaluator.test.js |
+| B3 | Bracket calculation (deep nesting) | IN PROGRESS | engine/parser/parser.js | tests/engine/parser_evaluator.test.js |
+| B4 | Fraction calculation (exact, arbitrary size) | IN PROGRESS | engine/numbers/rational.js | tests/engine/numbers.test.js |
+| B5 | Degree-minute-second calculation | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
+| B6 | Reciprocal | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
+| B7 | Percent calculation | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
+| B8 | Ratio calculation (a:b = c:x) | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
+| B9 | Factorial | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
+| B10 | π constant and calculation with π | IN PROGRESS | engine/numbers/symbolic.js | tests/engine/numbers.test.js |
+| B11 | Calculation with √ and π (exact symbolic results) | IN PROGRESS | engine/numbers/symbolic.js | tests/engine/numbers.test.js |
+| B12 | Rounding function (Rnd) | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
+| B13 | Negative sign handling | IN PROGRESS | engine/parser/parser.js | tests/engine/parser_evaluator.test.js |
 | B14 | Answer memory (Ans) | TODO | | |
 | B15 | Continuous calculation using previous answer | TODO | | |
 | B16 | Replay function (history up/down, edit, recalc) | TODO | | |
 | B17 | Multi-replay function | TODO | | |
 | B18 | UNDO | TODO | | |
-| B19 | Error types: Math / Syntax / Stack / Argument ERROR with cursor jump | TODO | | |
+| B19 | Error types: Math / Syntax / Stack / Argument ERROR with cursor jump | IN PROGRESS | engine/errors.js | tests/engine/parser_evaluator.test.js |
 
 ## C. Functions
 
@@ -82,15 +82,15 @@ Progress summary (update as you go): `0 / 167 done`
 | C13 | Coordinate conversion Pol / Rec | TODO | | |
 | C14 | Permutation nPr | TODO | | |
 | C15 | Combination nCr | TODO | | |
-| C16 | Prime factorization (display like 2³ × 3 × 5) | TODO | | |
-| C17 | Random number Ran# | TODO | | |
-| C18 | Random integer RanInt# | TODO | | |
-| C19 | Summation (Σ) | TODO | | |
-| C20 | Differentiation d/dx at a point | TODO | | |
-| C21 | Definite integral (accurate adaptive numerical integration) | TODO | | |
-| C22 | Independent key for variable x | TODO | | |
-| C23 | Scientific constants (complete list, correct values) | TODO | | |
-| C24 | Metric / unit conversion (all categories, correct factors) | TODO | | |
+| C16 | Prime factorization (display like 2³ × 3 × 5) | IN PROGRESS | engine/numbers/rational.js | tests/engine/numbers.test.js |
+| C17 | Random number Ran# | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
+| C18 | Random integer RanInt# | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
+| C19 | Summation (Σ) | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
+| C20 | Differentiation d/dx at a point | IN PROGRESS | engine/evaluator/numerical.js | tests/engine/numerical.test.js |
+| C21 | Definite integral (accurate adaptive numerical integration) | IN PROGRESS | engine/evaluator/numerical.js | tests/engine/numerical.test.js |
+| C22 | Independent key for variable x | IN PROGRESS | engine/parser/tokenizer.js | tests/engine/parser_evaluator.test.js |
+| C23 | Scientific constants (complete list, correct values) | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
+| C24 | Metric / unit conversion (all categories, correct factors) | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
 
 ## D. Memory and helper tools
 
@@ -237,7 +237,7 @@ Progress summary (update as you go): `0 / 167 done`
 | M2 | Integration tests per app (key sequences -> display output) | TODO | | |
 | M3 | Graph tests (sampling, asymptotes, root/intersection accuracy, export) | TODO | | |
 | M4 | One-command test run documented in README | TODO | | |
-| M5 | Lint and format passing | TODO | | |
+| M5 | Lint and format passing | DONE | eslint.config.mjs | npm run lint |
 | M6 | README: features, key map, how to run, how to test | TODO | | |
 | M7 | DIFFERENCES.md listing any deviation from the real fx-991CW | TODO | | |
 | M8 | Final manual run-through of every app in the running application | TODO | | |
