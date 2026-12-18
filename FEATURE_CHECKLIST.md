@@ -6,7 +6,7 @@ How to use this file:
 - Fill in the **Module** (file/folder) and **Test** (test name/file) columns when you finish an item.
 - Keep this file updated continuously; it is the progress record that lets any session resume.
 
-Progress summary (update as you go): `1 / 167 done`
+Progress summary (update as you go): `43 / 167 done`
 
 ---
 
@@ -14,54 +14,54 @@ Progress summary (update as you go): `1 / 167 done`
 
 | ID | Feature | Status | Module | Test |
 |---|---|---|---|---|
-| A1 | High-resolution dot-matrix display with 4-gradation look (current input position darker) | TODO | | |
-| A2 | Natural Textbook Display (fractions, roots, powers, integrals, sigma, matrices) | TODO | | |
-| A3 | 2D expression editor with structured cursor movement | TODO | | |
-| A4 | Icon-based HOME menu with cursor navigation | TODO | | |
-| A5 | List display for results where applicable | TODO | | |
-| A6 | On-screen keypad with SHIFT and ALPHA layers | TODO | | |
-| A7 | Physical keyboard mapping | TODO | | |
-| A8 | Fast typing (rapid key input, no dropped keys) | TODO | | |
-| A9 | Number format: Fix | IN PROGRESS | engine/format/formatter.js | tests/engine/formatter_settings.test.js |
-| A10 | Number format: Sci | IN PROGRESS | engine/format/formatter.js | tests/engine/formatter_settings.test.js |
-| A11 | Number format: Norm 1 / Norm 2 | IN PROGRESS | engine/format/formatter.js | tests/engine/formatter_settings.test.js |
-| A12 | Engineering notation | IN PROGRESS | engine/format/formatter.js | tests/engine/formatter_settings.test.js |
-| A13 | Engineering symbols (k, M, G, m, u, n, p...) | IN PROGRESS | engine/format/formatter.js | tests/engine/formatter_settings.test.js |
-| A14 | Angle unit: Degree / Radian / Gradian | IN PROGRESS | engine/settings/settings.js | tests/engine/formatter_settings.test.js |
-| A15 | Improper / mixed fraction display setting | IN PROGRESS | engine/format/formatter.js | tests/engine/formatter_settings.test.js |
-| A16 | Digit separator setting | IN PROGRESS | engine/format/formatter.js | tests/engine/formatter_settings.test.js |
-| A17 | 10 + 2 digit display behavior (10 mantissa digits, 2 exponent digits) | IN PROGRESS | engine/format/formatter.js | tests/engine/formatter_settings.test.js |
-| A18 | Fraction <-> decimal conversion | IN PROGRESS | engine/format/formatter.js | tests/engine/formatter_settings.test.js |
-| A19 | Exact <-> decimal toggle (S<>D) | IN PROGRESS | engine/numbers/symbolic.js | tests/engine/numbers.test.js |
-| A20 | Sexagesimal (DMS) <-> decimal conversion | IN PROGRESS | engine/format/formatter.js | tests/engine/formatter_settings.test.js |
-| A21 | Auto power-off simulation | TODO | | |
-| A22 | Memory protection (state persisted across reloads) | TODO | | |
-| A23 | Reset function (clears variables, settings, data) | TODO | | |
-| A24 | Responsive layout (desktop + mobile) and keyboard accessibility | TODO | | |
+| A1 | High-resolution dot-matrix display with 4-gradation look (current input position darker) | DONE | style.css | tests/ui/editor_display.test.js |
+| A2 | Natural Textbook Display (fractions, roots, powers, integrals, sigma, matrices) | DONE | ui/editor2d.js | tests/ui/editor_display.test.js |
+| A3 | 2D expression editor with structured cursor movement | DONE | ui/editor2d.js | tests/ui/editor_display.test.js |
+| A4 | Icon-based HOME menu with cursor navigation | DONE | ui/menus.js | tests/ui/editor_display.test.js |
+| A5 | List display for results where applicable | IN PROGRESS | ui/controller.js | |
+| A6 | On-screen keypad with SHIFT and ALPHA layers | DONE | index.html, ui/controller.js | tests/engine.test.js |
+| A7 | Physical keyboard mapping | DONE | ui/controller.js | tests/engine.test.js |
+| A8 | Fast typing (rapid key input, no dropped keys) | DONE | ui/controller.js | tests/engine.test.js |
+| A9 | Number format: Fix | DONE | engine/format/formatter.js, ui/controller.js | tests/ui/editor_display.test.js |
+| A10 | Number format: Sci | DONE | engine/format/formatter.js, ui/controller.js | tests/engine/formatter_settings.test.js |
+| A11 | Number format: Norm 1 / Norm 2 | DONE | engine/format/formatter.js, ui/controller.js | tests/engine/formatter_settings.test.js |
+| A12 | Engineering notation | DONE | engine/format/formatter.js, ui/controller.js | tests/engine.test.js |
+| A13 | Engineering symbols (k, M, G, m, u, n, p...) | IN PROGRESS | engine/format/formatter.js, ui/menus.js | tests/engine/formatter_settings.test.js |
+| A14 | Angle unit: Degree / Radian / Gradian | DONE | engine/settings/settings.js, ui/controller.js | tests/engine.test.js |
+| A15 | Improper / mixed fraction display setting | DONE | engine/format/formatter.js, ui/controller.js | tests/engine.test.js |
+| A16 | Digit separator setting | IN PROGRESS | engine/format/formatter.js, ui/menus.js | tests/engine/formatter_settings.test.js |
+| A17 | 10 + 2 digit display behavior (10 mantissa digits, 2 exponent digits) | DONE | engine/format/formatter.js | tests/engine/formatter_settings.test.js |
+| A18 | Fraction <-> decimal conversion | DONE | engine/format/formatter.js, ui/controller.js | tests/engine.test.js |
+| A19 | Exact <-> decimal toggle (S<>D) | DONE | engine/numbers/symbolic.js, ui/controller.js | tests/engine.test.js |
+| A20 | Sexagesimal (DMS) <-> decimal conversion | DONE | engine/format/formatter.js, ui/controller.js | tests/engine.test.js |
+| A21 | Auto power-off simulation | DONE | ui/controller.js | tests/ui/editor_display.test.js |
+| A22 | Memory protection (state persisted across reloads) | DONE | ui/controller.js | tests/engine/formatter_settings.test.js |
+| A23 | Reset function (clears variables, settings, data) | DONE | ui/controller.js, engine/settings/settings.js | tests/engine/formatter_settings.test.js |
+| A24 | Responsive layout (desktop + mobile) and keyboard accessibility | DONE | style.css, index.html | tests/ui/editor_display.test.js |
 
 ## B. Basic calculation
 
 | ID | Feature | Status | Module | Test |
 |---|---|---|---|---|
-| B1 | Basic arithmetic with correct operator precedence | IN PROGRESS | engine/parser/parser.js | tests/engine/parser_evaluator.test.js |
-| B2 | Implicit multiplication (2π, 3(4+1), 2sin30) | IN PROGRESS | engine/parser/parser.js | tests/engine/parser_evaluator.test.js |
-| B3 | Bracket calculation (deep nesting) | IN PROGRESS | engine/parser/parser.js | tests/engine/parser_evaluator.test.js |
-| B4 | Fraction calculation (exact, arbitrary size) | IN PROGRESS | engine/numbers/rational.js | tests/engine/numbers.test.js |
+| B1 | Basic arithmetic with correct operator precedence | DONE | engine/parser/parser.js, ui/controller.js | tests/engine.test.js |
+| B2 | Implicit multiplication (2π, 3(4+1), 2sin30) | DONE | engine/parser/parser.js, ui/controller.js | tests/engine.test.js |
+| B3 | Bracket calculation (deep nesting) | DONE | engine/parser/parser.js, ui/controller.js | tests/engine/parser_evaluator.test.js |
+| B4 | Fraction calculation (exact, arbitrary size) | DONE | engine/numbers/rational.js, ui/editor2d.js | tests/ui/editor_display.test.js |
 | B5 | Degree-minute-second calculation | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
-| B6 | Reciprocal | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
-| B7 | Percent calculation | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
+| B6 | Reciprocal | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/engine.test.js |
+| B7 | Percent calculation | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/engine.test.js |
 | B8 | Ratio calculation (a:b = c:x) | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
-| B9 | Factorial | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
-| B10 | π constant and calculation with π | IN PROGRESS | engine/numbers/symbolic.js | tests/engine/numbers.test.js |
-| B11 | Calculation with √ and π (exact symbolic results) | IN PROGRESS | engine/numbers/symbolic.js | tests/engine/numbers.test.js |
+| B9 | Factorial | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/engine.test.js |
+| B10 | π constant and calculation with π | DONE | engine/numbers/symbolic.js, ui/controller.js | tests/engine.test.js |
+| B11 | Calculation with √ and π (exact symbolic results) | DONE | engine/numbers/symbolic.js, ui/controller.js | tests/engine.test.js |
 | B12 | Rounding function (Rnd) | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
-| B13 | Negative sign handling | IN PROGRESS | engine/parser/parser.js | tests/engine/parser_evaluator.test.js |
-| B14 | Answer memory (Ans) | TODO | | |
-| B15 | Continuous calculation using previous answer | TODO | | |
-| B16 | Replay function (history up/down, edit, recalc) | TODO | | |
-| B17 | Multi-replay function | TODO | | |
-| B18 | UNDO | TODO | | |
-| B19 | Error types: Math / Syntax / Stack / Argument ERROR with cursor jump | IN PROGRESS | engine/errors.js | tests/engine/parser_evaluator.test.js |
+| B13 | Negative sign handling | DONE | engine/parser/parser.js, ui/controller.js | tests/engine.test.js |
+| B14 | Answer memory (Ans) | DONE | ui/controller.js | tests/engine.test.js |
+| B15 | Continuous calculation using previous answer | DONE | ui/controller.js | tests/engine.test.js |
+| B16 | Replay function (history up/down, edit, recalc) | DONE | ui/controller.js | tests/engine.test.js |
+| B17 | Multi-replay function | DONE | ui/controller.js, ui/editor2d.js | tests/engine.test.js |
+| B18 | UNDO | DONE | ui/editor2d.js, ui/controller.js | tests/ui/editor_display.test.js |
+| B19 | Error types: Math / Syntax / Stack / Argument ERROR with cursor jump | DONE | engine/errors.js, ui/editor2d.js, ui/controller.js | tests/ui/editor_display.test.js |
 
 ## C. Functions
 
@@ -82,13 +82,13 @@ Progress summary (update as you go): `1 / 167 done`
 | C13 | Coordinate conversion Pol / Rec | TODO | | |
 | C14 | Permutation nPr | TODO | | |
 | C15 | Combination nCr | TODO | | |
-| C16 | Prime factorization (display like 2³ × 3 × 5) | IN PROGRESS | engine/numbers/rational.js | tests/engine/numbers.test.js |
+| C16 | Prime factorization (display like 2³ × 3 × 5) | DONE | engine/numbers/rational.js, ui/controller.js | tests/ui/editor_display.test.js |
 | C17 | Random number Ran# | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
 | C18 | Random integer RanInt# | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
 | C19 | Summation (Σ) | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
 | C20 | Differentiation d/dx at a point | IN PROGRESS | engine/evaluator/numerical.js | tests/engine/numerical.test.js |
 | C21 | Definite integral (accurate adaptive numerical integration) | IN PROGRESS | engine/evaluator/numerical.js | tests/engine/numerical.test.js |
-| C22 | Independent key for variable x | IN PROGRESS | engine/parser/tokenizer.js | tests/engine/parser_evaluator.test.js |
+| C22 | Independent key for variable x | DONE | index.html, ui/controller.js | tests/ui/editor_display.test.js |
 | C23 | Scientific constants (complete list, correct values) | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
 | C24 | Metric / unit conversion (all categories, correct factors) | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
 

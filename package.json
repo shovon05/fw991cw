@@ -4,7 +4,7 @@
   "private": true,
   "description": "A functional, browser-based clone of the Casio fx-991CW scientific calculator. Static site, no build step, deployable on GitHub Pages.",
   "scripts": {
-    "test": "node tests/engine.test.js && node --test tests/engine/*.test.js",
+    "test": "node tests/engine.test.js && node --test tests/engine/*.test.js tests/ui/*.test.js",
     "lint": "eslint ."
   },
   "devDependencies": {

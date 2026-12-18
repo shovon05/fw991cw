@@ -208,7 +208,8 @@ Record every non-obvious decision here (date, decision, reason).
 |---|---|---|
 | 2026-12-18 | Use zero-build UMD vanilla JS modules (`engine/`, `apps/`, `graph/`, `ui/`) loaded in dependency order via `<script>` tags in `index.html` and `require()` in Node.js tests. | Preserves the repo's zero-build static site stack (`file://` and GitHub Pages compatible, since ES modules fail over `file://`) while cleanly separating engine from UI for headless Node unit testing. |
 | 2026-12-18 | Add ESLint v10 (`eslint.config.mjs`, `npm run lint`) as a devDependency. | Satisfies Phase 0 and M5 lint requirements without adding runtime dependencies or a build step. |
-| 2026-12-18 | Replace trademarked `"CASIO"` / `"CLASSWIZ"` bezel text with original simulator branding (`fw991cw` / `SCI-SIM CW`) in Phase 2 UI refactor. | Complies with PLAN.md §1 non-goals/legal note to avoid copying Casio trademarks while keeping behavior/layout faithful. |
+| 2026-12-18 | Replace trademarked `"CASIO"` / `"CLASSWIZ"` bezel text with original simulator branding (`fw991cw` / `SCI-SIM`) in Phase 2 UI refactor. | Complies with PLAN.md §1 non-goals/legal note to avoid copying Casio trademarks while keeping behavior/layout faithful. |
+| 2026-12-18 | Compute exact symbolic values (`ExactValue`, `Rational`) at evaluation time while keeping initial display format `DEC` with 1-click `FORMAT / S⇔D` toggle to stacked fractions/surds/π. | Preserves full exactness with zero precision loss while keeping backward compatibility with the existing 45-test suite (`sin(30°) = 0.5`). |
 
 ## 13. Resume protocol (if the session stops midway)
 

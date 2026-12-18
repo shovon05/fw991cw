@@ -17,10 +17,10 @@
     <header class="brand-row">
       <div class="brand-block">
         <div class="brand-top">
-          <span class="brand">CASIO</span>
-          <span class="model">fx-991CW</span>
+          <span class="brand">fw991cw</span>
+          <span class="model">SCI-SIM</span>
         </div>
-        <span class="classwiz-tag">CLASSWIZ <span class="clone-tag">web</span></span>
+        <span class="classwiz-tag">NATURAL-VPAM <span class="clone-tag">web</span></span>
       </div>
 
       <div class="solar-panel" aria-hidden="true" title="Solar power cell (decorative)">
@@ -28,6 +28,7 @@
       </div>
 
       <div class="top-tools">
+        <button class="tool-btn" id="powerToggle" type="button" title="Simulate Power Off / Wake" aria-label="Toggle standby power">⏻</button>
         <button class="tool-btn" id="varsToggle" type="button" title="Variables &amp; Memory (A–F, x, y, M)" aria-label="Toggle variables panel">x</button>
         <button class="tool-btn" id="historyToggle" type="button" title="Calculation history (↑ / ↓)" aria-label="Toggle calculation history">⏱</button>
         <button class="tool-btn" id="helpToggle" type="button" title="Keyboard shortcuts (?)" aria-label="Toggle keyboard shortcuts">?</button>
@@ -45,6 +46,7 @@
           <span id="ind-m" class="indicator ind-pill">M</span>
           <span id="ind-app" class="indicator app-badge" title="Active app — click to open HOME menu">CALC</span>
           <span id="ind-mode" class="indicator mode-badge" title="Click to cycle DEG / RAD / GRAD (m)">DEG</span>
+          <span id="ind-fmt" class="indicator fmt-badge" title="Number Format">NORM1</span>
           <span id="ind-sd" class="indicator sd-toggle" title="Cycle format: Decimal / Fraction / ENG / DMS (f)">DEC</span>
         </div>
 
@@ -98,6 +100,23 @@
       </button>
       <button class="key key-ctrl" type="button" data-action="sd" title="FORMAT / S⇔D (f)">
         <span class="shift-label">DMS</span>FORMAT
+      </button>
+
+      <!-- Row 2b: Textbook Templates & Quick Tools -->
+      <button class="key key-sci" type="button" data-action="frac" title="Fraction template □/□ | SHIFT: Mixed/Improper">
+        <span class="shift-label">a b/c</span>□/□
+      </button>
+      <button class="key key-sci" type="button" data-action="varx" title="Variable x (x) | SHIFT: f(x)">
+        <span class="shift-label">f(x)</span>x
+      </button>
+      <button class="key key-sci" type="button" data-action="integ" title="Definite Integral ∫ | SHIFT: d/dx">
+        <span class="shift-label">d/dx</span>∫□
+      </button>
+      <button class="key key-sci" type="button" data-action="sum" title="Summation Σ | SHIFT: Prime Factorize">
+        <span class="shift-label">FACT</span>Σ
+      </button>
+      <button class="key key-sci" type="button" data-action="primefact" title="Prime Factorization">
+        <span class="shift-label">&nbsp;</span>FACT
       </button>
 
       <!-- Row 3: Powers, Roots, Log + ALPHA A–E -->
@@ -172,7 +191,9 @@
       <button class="key key-num" type="button" data-action="digit" data-digit="7">7</button>
       <button class="key key-num" type="button" data-action="digit" data-digit="8">8</button>
       <button class="key key-num" type="button" data-action="digit" data-digit="9">9</button>
-      <button class="key key-clear key-del" type="button" data-action="del" title="Delete (Backspace)">DEL</button>
+      <button class="key key-clear key-del" type="button" data-action="del" title="Delete (Backspace) | SHIFT: UNDO (u / Ctrl+Z)">
+        <span class="shift-label">UNDO</span>DEL
+      </button>
       <button class="key key-clear key-ac" type="button" data-action="ac" title="All Clear / Exit Menu (Esc / Delete)">AC</button>
 
       <!-- Row 8: 4 5 6 × ÷ -->
@@ -198,7 +219,9 @@
       <button class="key key-sci-low" type="button" data-action="ans" data-shift-action="preans" title="Ans (a) | SHIFT: PreAns">
         <span class="shift-label">PreAns</span>Ans
       </button>
-      <button class="key key-equals" type="button" data-action="equals" title="Execute / Equals (Enter / =)">EXE</button>
+      <button class="key key-equals" type="button" data-action="equals" title="Execute / Equals (Enter / =) | SHIFT: Decimal ≈">
+        <span class="shift-label">≈</span>EXE
+      </button>
 
     </section>
   </div>
@@ -280,6 +303,21 @@
   "CASIO", "fx-991CW", and "CLASSWIZ" are trademarks of their respective owner, referenced for descriptive purposes only.
 </footer>
 
-<script src="script.js"></script>
+<script src="engine/errors.js"></script>
+<script src="engine/numbers/rational.js"></script>
+<script src="engine/numbers/bigdecimal.js"></script>
+<script src="engine/numbers/symbolic.js"></script>
+<script src="engine/numbers/complex.js"></script>
+<script src="engine/numbers/basen.js"></script>
+<script src="engine/parser/tokenizer.js"></script>
+<script src="engine/parser/parser.js"></script>
+<script src="engine/evaluator/numerical.js"></script>
+<script src="engine/evaluator/evaluator.js"></script>
+<script src="engine/format/formatter.js"></script>
+<script src="engine/settings/settings.js"></script>
+<script src="engine/index.js"></script>
+<script src="ui/editor2d.js"></script>
+<script src="ui/menus.js"></script>
+<script src="ui/controller.js"></script>
 </body>
 </html>

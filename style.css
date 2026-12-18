@@ -17,6 +17,10 @@
   --screen-bg-2: #bec8b6;
   --screen-fg: #18231a;
   --screen-fg-dim: #49574b;
+  --lcd-ink-1: rgba(24, 35, 26, 0.22);
+  --lcd-ink-2: rgba(24, 35, 26, 0.56);
+  --lcd-ink-3: #1e2d21;
+  --lcd-ink-4: #0b140d;
   --screen-border: rgba(24, 35, 26, 0.16);
 
   --key-ctrl-bg: #363840;
@@ -206,22 +210,41 @@ body {
 .screen {
   position: relative;
   background:
+    radial-gradient(rgba(24, 35, 26, 0.045) 1px, transparent 1px),
     repeating-linear-gradient(
       0deg,
-      rgba(24, 35, 26, 0.018) 0px,
-      rgba(24, 35, 26, 0.018) 1px,
+      rgba(24, 35, 26, 0.02) 0px,
+      rgba(24, 35, 26, 0.02) 1px,
       transparent 1px,
       transparent 3px
     ),
     linear-gradient(195deg, var(--screen-bg-1) 0%, var(--screen-bg-2) 100%);
+  background-size: 3px 3px, auto, auto;
   border-radius: 10px;
   padding: 8px 11px 10px;
-  min-height: 118px;
+  min-height: 126px;
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.34), inset 0 -1px 0 rgba(255, 255, 255, 0.2);
   overflow: hidden;
   display: flex;
   flex-direction: column;
 }
+
+.calculator.powered-off .screen {
+  background: #8f9889;
+}
+
+.sleep-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 90px;
+  color: var(--lcd-ink-2);
+  text-align: center;
+}
+.sleep-title { font-weight: 800; font-size: 11px; letter-spacing: 0.6px; }
+.sleep-hint { font-size: 9.5px; }
 
 .screen::after {
   content: "";
@@ -266,9 +289,10 @@ body {
 
 .app-badge,
 .mode-badge,
+.fmt-badge,
 .sd-toggle {
   cursor: pointer;
-  color: var(--screen-fg);
+  color: var(--lcd-ink-3);
   background: rgba(24, 35, 26, 0.08);
   padding: 1px 5px;
   border-radius: 3px;
@@ -352,6 +376,87 @@ body {
   animation: blink 1s step-end infinite;
 }
 @keyframes blink { 50% { opacity: 0; } }
+
+/* 2D Natural Textbook Display inside Expression Line */
+.tb-slot {
+  display: inline-flex;
+  align-items: center;
+  min-width: 7px;
+  padding: 0 1px;
+  border-radius: 2px;
+  color: var(--lcd-ink-3);
+}
+.tb-active-slot {
+  color: var(--lcd-ink-4);
+  background: rgba(11, 20, 13, 0.09);
+  box-shadow: inset 0 -1.5px 0 var(--lcd-ink-4);
+}
+.tb-placeholder {
+  display: inline-block;
+  color: var(--lcd-ink-1);
+  font-size: 0.85em;
+}
+.tb-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 2px;
+  font-size: 0.78em;
+  line-height: 1.05;
+}
+.tb-num {
+  padding: 0 3px 1px;
+  border-bottom: 1.4px solid var(--lcd-ink-3);
+}
+.tb-den { padding: 1px 3px 0; }
+.tb-sqrt {
+  display: inline-flex;
+  align-items: stretch;
+  vertical-align: middle;
+  margin: 0 1px;
+}
+.tb-rad-sym { font-weight: 700; margin-right: 1px; }
+.tb-rad-body {
+  border-top: 1.4px solid var(--lcd-ink-3);
+  padding: 1px 2px 0;
+}
+.tb-nroot { display: inline-flex; align-items: flex-start; vertical-align: middle; }
+.tb-root-idx { font-size: 0.62em; margin-right: -1px; }
+.tb-pow { font-size: 0.68em; vertical-align: super; line-height: 1; }
+.tb-abs { display: inline-flex; align-items: center; }
+.tb-bar { font-weight: 700; padding: 0 1px; }
+.tb-calc {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  vertical-align: middle;
+  font-size: 0.84em;
+}
+.tb-calc-op { display: inline-flex; align-items: center; gap: 1px; }
+.tb-calc-sym { font-size: 1.25em; font-weight: 700; }
+.tb-calc-bounds { display: inline-flex; flex-direction: column; font-size: 0.62em; line-height: 1; }
+.tb-dx { font-size: 0.8em; margin-left: 1px; }
+.tb-matrix {
+  display: inline-grid;
+  gap: 2px 5px;
+  padding: 2px 4px;
+  border-left: 1.5px solid var(--lcd-ink-3);
+  border-right: 1.5px solid var(--lcd-ink-3);
+  vertical-align: middle;
+  font-size: 0.82em;
+}
+
+.home-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  margin: 0 auto 1px;
+}
+.home-icon svg { width: 100%; height: 100%; }
+.home-label { font-size: 9px; line-height: 1.1; }
 
 .frac {
   display: inline-flex;

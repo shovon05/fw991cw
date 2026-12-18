@@ -1,0 +1,2070 @@
+(function (global) {
+  "use strict";
+
+  const Core = global.CalcCore;
+  const { Editor2D } = global.UiEditor2D;
+  const { HOME_APPS, buildCatalogItems, SETTINGS_MENU_SCHEMA } = global.UiMenus;
+
+  const STORAGE_KEY = "fw991cw_state_v3";
+  const SETTINGS_STORAGE_KEY = "fw991cw_settings_v1";
+  const FORMAT_MODES = ["DEC", "FRAC", "IMPR", "ENG", "DMS"];
+  const VAR_NAMES = ["A", "B", "C", "D", "E", "F", "x", "y"];
+
+  // Ordered longest-first for atomic DEL & string loading
+  const ATOMIC_TOKENS = [
+    "asinh(", "acosh(", "atanh(", "asin(", "acos(", "atan(",
+    "sinh(", "cosh(", "tanh(", "sin(", "cos(", "tan(",
+    "RanInt(", "integ(", "deriv(", "floor(", "round(", "ceil(",
+    "sqrt(", "cbrt(", "conj(", "PreAns", "nPr(", "nCr(",
+    "gcd(", "lcm(", "mod(", "Pol(", "Rec(", "sum(",
+    "arg(", "abs(", "exp(", "log(", "ln(", "Re(", "Im(", "Rnd(",
+    "f(", "g(", "×10^", "ˣ√(", " mod ", "Ran#", "Ans",
+  ];
+
+  const storageAdapter = (() => {
+    try {
+      if (typeof localStorage !== "undefined") return localStorage;
+    } catch (_) {}
+    return Core.createMemoryStorage();
+  })();
+
+  const settingsStore = new Core.SettingsStore(storageAdapter, SETTINGS_STORAGE_KEY);
+  const editor = new Editor2D();
+
+  const state = {
+    app: "CALC",          // CALC | CMPLX | BASE-N | EQN | TABLE | STAT | MATRIX | VECTOR | INEQ | RATIO | SHEET | MATHBOX | GRAPH | SETTINGS | AUTH
+    overlay: null,        // null | "HOME" | "CATALOG" | "SOLVE" | "PRIME" | "UNITS"
+    overlayIndex: 0,
+    settingsIndex: 0,
+    poweredOff: false,
+
+    expr: "",
+    cursor: 0,
+    subText: "",
+    shiftActive: false,
+    alphaActive: false,
+    hypActive: false,
+    stoPending: false,
+    angleMode: settingsStore.get().angleMode,
+    formatMode: "DEC",    // DEC | FRAC | IMPR | ENG | DMS
+    showFraction: false,
+
+    memory: 0,
+    ans: 0,
+    ansExact: null,
+    preAns: 0,
+    preAnsExact: null,
+    complexAns: Core.ComplexValue.zero(),
+    complexPolar: false,
+    lastComplexValue: Core.ComplexValue.zero(),
+    vars: { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0, x: 0, y: 0 },
+    functions: { f: "x^2", g: "2*x" },
+
+    justEvaluated: false,
+    hasError: false,
+    errorMessage: "Math ERROR",
+    errorPos: null,
+    lastResultValue: 0,
+    lastExactValue: null,
+    primeFactorsText: null,
+
+    history: [],
+    historyCursor: -1,
+
+    solveState: {
+      expr: "x^2-2=0",
+      guess: "1",
+      activeField: 0,
+      resultText: "",
+    },
+
+    baseN: { base: 10, expr: "0", value: 0, error: "" },
+
+    eqn: {
+      type: "quad",
+      fields: ["1", "-3", "2"],
+      activeField: 0,
+      solutions: [],
+    },
+
+    table: {
+      fExpr: "x^2",
+      gExpr: "",
+      start: "-2",
+      end: "2",
+      step: "1",
+      activeField: 0,
+      scroll: 0,
+      rows: [],
+    },
+
+    stat: {
+      data: [],
+      input: "",
+    },
+  };
+
+  function syncExprSnapshot() {
+    state.expr = editor.toPlainText();
+    state.cursor = editor.cursor.index;
+  }
+
+  /* -------------------------------------------------------------------------
+     Persistence & Power Management
+     ------------------------------------------------------------------------- */
+
+  function savePersistentState() {
+    try {
+      storageAdapter.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          memory: state.memory,
+          vars: state.vars,
+          functions: state.functions,
+          history: state.history.slice(0, 50),
+          statData: state.stat.data.slice(0, 200),
+        })
+      );
+    } catch (_) {}
+  }
+
+  function loadPersistentState() {
+    try {
+      const s = settingsStore.get();
+      state.angleMode = s.angleMode;
+      const raw = storageAdapter.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (typeof saved.memory === "number" && Number.isFinite(saved.memory)) state.memory = saved.memory;
+      if (saved.vars && typeof saved.vars === "object") {
+        for (const k of VAR_NAMES) {
+          if (typeof saved.vars[k] === "number" && Number.isFinite(saved.vars[k])) state.vars[k] = saved.vars[k];
+        }
+      }
+      if (saved.functions && typeof saved.functions === "object") {
+        if (typeof saved.functions.f === "string") state.functions.f = saved.functions.f;
+        if (typeof saved.functions.g === "string") state.functions.g = saved.functions.g;
+      }
+      if (Array.isArray(saved.history)) {
+        state.history = saved.history.filter((h) => h && typeof h.expr === "string" && typeof h.value === "number");
+      }
+      if (Array.isArray(saved.statData)) {
+        state.stat.data = saved.statData.filter((n) => typeof n === "number" && Number.isFinite(n));
+      }
+    } catch (_) {}
+  }
+
+  function resetAllMemory(mode = "ALL") {
+    if (mode === "SETTINGS" || mode === "ALL") {
+      settingsStore.reset();
+      state.angleMode = settingsStore.get().angleMode;
+      state.formatMode = "DEC";
+      state.showFraction = false;
+      state.complexPolar = false;
+    }
+    if (mode === "VARS" || mode === "ALL") {
+      state.memory = 0;
+      state.ans = 0;
+      state.ansExact = null;
+      state.preAns = 0;
+      state.preAnsExact = null;
+      state.complexAns = Core.ComplexValue.zero();
+      for (const k of VAR_NAMES) state.vars[k] = 0;
+      state.functions = { f: "x^2", g: "2*x" };
+    }
+    if (mode === "ALL") {
+      state.history = [];
+      state.historyCursor = -1;
+      state.stat.data = [];
+      state.stat.input = "";
+      editor.clear(false);
+      syncExprSnapshot();
+      state.justEvaluated = false;
+      state.hasError = false;
+      try {
+        storageAdapter.removeItem(STORAGE_KEY);
+      } catch (_) {}
+    } else {
+      savePersistentState();
+    }
+  }
+
+  let autoOffTimer = null;
+  function resetIdleTimer() {
+    clearTimeout(autoOffTimer);
+    const mins = settingsStore.get().autoPowerOffMinutes;
+    if (mins > 0 && !state.poweredOff) {
+      autoOffTimer = setTimeout(() => {
+        state.poweredOff = true;
+        render();
+      }, mins * 60 * 1000);
+      if (autoOffTimer && typeof autoOffTimer.unref === "function") {
+        autoOffTimer.unref();
+      }
+    }
+  }
+
+  function wakeIfAsleep() {
+    if (state.poweredOff) {
+      state.poweredOff = false;
+      resetIdleTimer();
+      render();
+      return true;
+    }
+    resetIdleTimer();
+    return false;
+  }
+
+  /* -------------------------------------------------------------------------
+     DOM References
+     ------------------------------------------------------------------------- */
+
+  const el = {
+    calculator: document.getElementById("calculator"),
+    screen: document.getElementById("screen"),
+    screenMain: document.getElementById("screenMain"),
+    lcdOverlay: document.getElementById("lcdOverlay"),
+    lcdToast: document.getElementById("lcdToast"),
+    exprDisplay: document.getElementById("exprDisplay"),
+    subDisplay: document.getElementById("subDisplay"),
+    resultDisplay: document.getElementById("resultDisplay"),
+
+    indShift: document.getElementById("ind-shift"),
+    indAlpha: document.getElementById("ind-alpha"),
+    indHyp: document.getElementById("ind-hyp"),
+    indSto: document.getElementById("ind-sto"),
+    indM: document.getElementById("ind-m"),
+    indApp: document.getElementById("ind-app"),
+    indMode: document.getElementById("ind-mode"),
+    indFmt: document.getElementById("ind-fmt"),
+    indSd: document.getElementById("ind-sd"),
+
+    powerBtn: document.getElementById("powerToggle"),
+    historyPanel: document.getElementById("historyPanel"),
+    historyList: document.getElementById("historyList"),
+    historyToggle: document.getElementById("historyToggle"),
+    clearHistory: document.getElementById("clearHistory"),
+
+    varsPanel: document.getElementById("varsPanel"),
+    varsList: document.getElementById("varsList"),
+    varsToggle: document.getElementById("varsToggle"),
+    clearVars: document.getElementById("clearVars"),
+
+    helpPanel: document.getElementById("helpPanel"),
+    helpToggle: document.getElementById("helpToggle"),
+  };
+
+  let toastTimer = null;
+  function showToast(msg) {
+    if (!el.lcdToast) return;
+    el.lcdToast.textContent = msg;
+    el.lcdToast.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.lcdToast.classList.remove("show"), 1300);
+  }
+
+  function ctx() {
+    return {
+      angleMode: state.angleMode,
+      ans: state.ans,
+      ansExact: state.ansExact,
+      preAns: state.preAns,
+      preAnsExact: state.preAnsExact,
+      memory: state.memory,
+      complexAns: state.complexAns,
+      vars: state.vars,
+      functions: state.functions,
+      settings: settingsStore.get(),
+    };
+  }
+
+  /* -------------------------------------------------------------------------
+     Formatting & Preview Helpers
+     ------------------------------------------------------------------------- */
+
+  function formatPlainNumber(x) {
+    return Core.formatNumber(x, settingsStore.get()).plain;
+  }
+
+  function formatDisplayValue(val, exact = null) {
+    const s = settingsStore.get();
+    switch (state.formatMode) {
+      case "FRAC": {
+        const ex = exact instanceof Core.ExactValue ? Core.formatExact(exact, { ...s, fractionMode: "MIXED" }) : null;
+        if (ex) return ex.html;
+        const r = Core.approxFraction(val);
+        if (r && r.den !== 1n) {
+          const fmt = Core.formatExact(Core.ExactValue.fromRational(r), { ...s, fractionMode: "MIXED" });
+          if (fmt) return fmt.html;
+        }
+        return Core.formatNumber(val, s).html;
+      }
+      case "IMPR": {
+        const ex = exact instanceof Core.ExactValue ? Core.formatExact(exact, { ...s, fractionMode: "IMPROPER" }) : null;
+        if (ex) return ex.html;
+        const r = Core.approxFraction(val);
+        if (r && r.den !== 1n) {
+          const fmt = Core.formatExact(Core.ExactValue.fromRational(r), { ...s, fractionMode: "IMPROPER" });
+          if (fmt) return fmt.html;
+        }
+        return Core.formatNumber(val, s).html;
+      }
+      case "ENG":
+        return Core.formatEngineering(val, s).html;
+      case "DMS":
+        return Core.escapeHtml(Core.formatDMS(val));
+      default:
+        return Core.formatNumber(val, s).html;
+    }
+  }
+
+  function startFreshIfNeeded(isOperator) {
+    if (!state.justEvaluated) return;
+    if (isOperator && !state.hasError) {
+      editor.clear(false);
+      editor.insertToken("Ans", "Ans");
+    } else {
+      editor.clear(true);
+    }
+    syncExprSnapshot();
+    state.subText = "";
+    state.primeFactorsText = null;
+    state.justEvaluated = false;
+    state.hasError = false;
+    state.errorPos = null;
+  }
+
+  function livePreview() {
+    const src = editor.toEngineString();
+    if (!src.trim()) return null;
+    if (src.includes("Ran#") || src.includes("RanInt(")) return null;
+    try {
+      if (state.app === "CMPLX") return Core.evaluateComplex(src, ctx());
+      return Core.evaluateReal(src, ctx());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /* -------------------------------------------------------------------------
+     Rendering (Main Screen, LCD Overlays, Companion Drawers)
+     ------------------------------------------------------------------------- */
+
+  function baseLabel(b) {
+    return b === 16 ? "HEX" : b === 2 ? "BIN" : b === 8 ? "OCT" : "DEC";
+  }
+
+  function renderSettingsOverlay() {
+    const s = settingsStore.get();
+    const start = Math.max(0, Math.min(state.settingsIndex - 2, SETTINGS_MENU_SCHEMA.length - 5));
+    const slice = SETTINGS_MENU_SCHEMA.slice(start, start + 5);
+
+    const valLabel = (item) => {
+      if (item.type === "action") return "Execute";
+      const v = s[item.key];
+      if (item.type === "bool") return v ? "On" : "Off";
+      if (item.key === "autoPowerOffMinutes") return v === 0 ? "Off" : `${v} min`;
+      return String(v);
+    };
+
+    el.lcdOverlay.innerHTML = `
+      <div class="lcd-title"><span>SETTINGS (${state.settingsIndex + 1}/${SETTINGS_MENU_SCHEMA.length})</span><span class="lcd-hint">▲▼ • EXE change • AC back</span></div>
+      <div class="lcd-list">
+        ${slice.map((item, i) => {
+          const realIdx = start + i;
+          return `<div class="lcd-row ${realIdx === state.settingsIndex ? "selected" : ""}" data-set-idx="${realIdx}">
+            <span>${Core.escapeHtml(item.label)}</span>
+            <span class="lcd-meta">${Core.escapeHtml(valLabel(item))}</span>
+          </div>`;
+        }).join("")}
+      </div>`;
+
+    el.lcdOverlay.querySelectorAll("[data-set-idx]").forEach((row) => {
+      row.addEventListener("click", () => {
+        state.settingsIndex = Number(row.dataset.setIdx);
+        activateSettingItem(state.settingsIndex);
+      });
+    });
+  }
+
+  function renderOverlay() {
+    if (state.poweredOff) {
+      el.lcdOverlay.hidden = false;
+      el.screenMain.style.display = "none";
+      el.lcdOverlay.innerHTML = `
+        <div class="sleep-screen">
+          <div class="sleep-title">POWER OFF (Memory Protected)</div>
+          <div class="sleep-hint">Press AC, ⏻, or any key to wake</div>
+        </div>`;
+      return true;
+    }
+
+    if (state.overlay === "HOME") {
+      el.lcdOverlay.hidden = false;
+      el.screenMain.style.display = "none";
+      el.lcdOverlay.innerHTML = `
+        <div class="lcd-title"><span>HOME — Select App</span><span class="lcd-hint">Arrows / 1–9,A–F / EXE</span></div>
+        <div class="home-grid">
+          ${HOME_APPS.map((a, idx) => `
+            <button type="button" class="home-item ${idx === state.overlayIndex ? "selected" : ""}" data-home-app="${a.id}">
+              <span class="home-icon">${a.icon}</span>
+              <span class="home-label"><span class="home-num">${a.num}</span> ${a.title}</span>
+            </button>
+          `).join("")}
+        </div>`;
+      el.lcdOverlay.querySelectorAll("[data-home-app]").forEach((btn) => {
+        btn.addEventListener("click", () => switchApp(btn.dataset.homeApp));
+      });
+      return true;
+    }
+
+    if (state.overlay === "CATALOG") {
+      el.lcdOverlay.hidden = false;
+      el.screenMain.style.display = "none";
+      const items = buildCatalogItems(state.app, Core.PHYS_CONSTS, Core.UNIT_CONVERSIONS);
+      if (state.overlayIndex >= items.length) state.overlayIndex = 0;
+      const start = Math.max(0, Math.min(state.overlayIndex - 2, items.length - 5));
+      const slice = items.slice(start, start + 5);
+      el.lcdOverlay.innerHTML = `
+        <div class="lcd-title"><span>CATALOG (${state.overlayIndex + 1}/${items.length})</span><span class="lcd-hint">▲▼ / EXE / AC</span></div>
+        <div class="lcd-list">
+          ${slice.map((item, i) => {
+            const realIdx = start + i;
+            return `<div class="lcd-row ${realIdx === state.overlayIndex ? "selected" : ""}" data-cat-idx="${realIdx}">
+              <span>${Core.escapeHtml(item.label)}</span>
+              <span class="lcd-meta">${Core.escapeHtml(item.hint)}</span>
+            </div>`;
+          }).join("")}
+        </div>`;
+      el.lcdOverlay.querySelectorAll("[data-cat-idx]").forEach((row) => {
+        row.addEventListener("click", () => selectCatalogItem(Number(row.dataset.catIdx)));
+      });
+      return true;
+    }
+
+    if (state.app === "SETTINGS") {
+      el.lcdOverlay.hidden = false;
+      el.screenMain.style.display = "none";
+      renderSettingsOverlay();
+      return true;
+    }
+
+    if (state.app === "BASE-N") {
+      el.lcdOverlay.hidden = false;
+      el.screenMain.style.display = "none";
+      const all = Core.formatAllBases(state.baseN.value);
+      const bases = [
+        { b: 10, label: "DEC", text: all.DEC },
+        { b: 16, label: "HEX", text: all.HEX },
+        { b: 2, label: "BIN", text: all.BIN },
+        { b: 8, label: "OCT", text: all.OCT },
+      ];
+      el.lcdOverlay.innerHTML = `
+        <div class="lcd-title"><span>BASE-N (${baseLabel(state.baseN.base)})</span><span class="lcd-hint">${Core.escapeHtml(state.baseN.error || state.baseN.expr)}</span></div>
+        <div class="basen-grid">
+          ${bases.map((item) => `
+            <span class="basen-tag ${state.baseN.base === item.b ? "active" : ""}" data-set-base="${item.b}">${item.label}</span>
+            <span class="basen-val">${Core.escapeHtml(item.text)}</span>
+          `).join("")}
+        </div>`;
+      el.lcdOverlay.querySelectorAll("[data-set-base]").forEach((tag) => {
+        tag.addEventListener("click", () => {
+          state.baseN.base = Number(tag.dataset.setBase);
+          state.baseN.expr = Core.formatInt32(state.baseN.value, state.baseN.base);
+          state.baseN.error = "";
+          render();
+        });
+      });
+      return true;
+    }
+
+    if (state.app === "EQN") {
+      el.lcdOverlay.hidden = false;
+      el.screenMain.style.display = "none";
+      const names = eqnFieldNames(state.eqn.type);
+      el.lcdOverlay.innerHTML = `
+        <div class="lcd-title"><span>EQUATION SOLVER</span><span class="lcd-hint">◀▶ field • EXE solve</span></div>
+        <div class="eqn-tabs">
+          ${[
+            ["quad", "ax²+bx+c"],
+            ["cubic", "ax³+..+d"],
+            ["lin2", "2×2"],
+            ["lin3", "3×3"],
+          ].map(([t, lbl]) => `<button type="button" class="eqn-tab ${state.eqn.type === t ? "active" : ""}" data-eqn-type="${t}">${lbl}</button>`).join("")}
+        </div>
+        <div class="eqn-fields">
+          ${names.map((nm, idx) => `
+            <span class="eqn-field ${idx === state.eqn.activeField ? "active" : ""}" data-eqn-idx="${idx}">
+              <strong>${nm}=</strong>${Core.escapeHtml(state.eqn.fields[idx] || "0")}
+            </span>
+          `).join("")}
+        </div>
+        <div class="eqn-solutions">
+          ${state.eqn.solutions.length ? state.eqn.solutions.map((s) => `<div>${Core.escapeHtml(s)}</div>`).join("") : `<div class="lcd-hint">Enter coefficients &amp; press EXE</div>`}
+        </div>`;
+      el.lcdOverlay.querySelectorAll("[data-eqn-type]").forEach((b) => {
+        b.addEventListener("click", () => setEqnType(b.dataset.eqnType));
+      });
+      el.lcdOverlay.querySelectorAll("[data-eqn-idx]").forEach((f) => {
+        f.addEventListener("click", () => { state.eqn.activeField = Number(f.dataset.eqnIdx); render(); });
+      });
+      return true;
+    }
+
+    if (state.app === "TABLE") {
+      el.lcdOverlay.hidden = false;
+      el.screenMain.style.display = "none";
+      const t = state.table;
+      const fields = [
+        { label: "f(x)", val: t.fExpr },
+        { label: "g(x)", val: t.gExpr || "—" },
+        { label: "Start", val: t.start },
+        { label: "End", val: t.end },
+        { label: "Step", val: t.step },
+      ];
+      const slice = t.rows.slice(t.scroll, t.scroll + 4);
+      el.lcdOverlay.innerHTML = `
+        <div class="lcd-title"><span>TABLE</span><span class="lcd-hint">▲▼ scroll • EXE build</span></div>
+        <div class="eqn-fields">
+          ${fields.map((f, idx) => `
+            <span class="eqn-field ${t.activeField === idx ? "active" : ""}" data-tbl-idx="${idx}">
+              <strong>${f.label}:</strong>${Core.escapeHtml(f.val)}
+            </span>
+          `).join("")}
+        </div>
+        <table class="lcd-table">
+          <thead><tr><th>x</th><th>f(x)</th>${t.gExpr ? "<th>g(x)</th>" : ""}</tr></thead>
+          <tbody>
+            ${slice.map((r) => `<tr><td>${Core.escapeHtml(r.x)}</td><td>${Core.escapeHtml(r.fx)}</td>${t.gExpr ? `<td>${Core.escapeHtml(r.gx)}</td>` : ""}</tr>`).join("")}
+          </tbody>
+        </table>`;
+      el.lcdOverlay.querySelectorAll("[data-tbl-idx]").forEach((f) => {
+        f.addEventListener("click", () => { state.table.activeField = Number(f.dataset.tblIdx); render(); });
+      });
+      return true;
+    }
+
+    if (state.app === "STAT") {
+      el.lcdOverlay.hidden = false;
+      el.screenMain.style.display = "none";
+      const st = Solvers.stats1Var(state.stat.data);
+      el.lcdOverlay.innerHTML = `
+        <div class="lcd-title"><span>1-VAR STAT (n=${state.stat.data.length})</span><span class="lcd-hint">Add: [${Core.escapeHtml(state.stat.input || "_")}] + EXE</span></div>
+        ${st ? `
+          <div class="stat-summary">
+            <span>x̄=${Core.escapeHtml(formatPlainNumber(st.mean))}</span>
+            <span>Σx=${Core.escapeHtml(formatPlainNumber(st.sum))}</span>
+            <span>σx=${Core.escapeHtml(formatPlainNumber(st.sigma))}</span>
+            <span>sx=${Core.escapeHtml(formatPlainNumber(st.s))}</span>
+            <span>Med=${Core.escapeHtml(formatPlainNumber(st.med))}</span>
+            <span>min/max=${Core.escapeHtml(formatPlainNumber(st.min))}/${Core.escapeHtml(formatPlainNumber(st.max))}</span>
+          </div>
+        ` : `<div class="lcd-hint">Type a number &amp; press EXE to add data. DEL removes last.</div>`}
+      `;
+      return true;
+    }
+
+    if (["MATRIX", "VECTOR", "INEQ", "RATIO", "SHEET", "MATHBOX", "GRAPH", "AUTH"].includes(state.app)) {
+      el.lcdOverlay.hidden = false;
+      el.screenMain.style.display = "none";
+      el.lcdOverlay.innerHTML = `
+        <div class="lcd-title"><span>${state.app}</span><span class="lcd-hint">HOME or AC to switch</span></div>
+        <div class="lcd-hint">App module ${state.app} is scheduled in its dedicated phase.</div>`;
+      return true;
+    }
+
+    el.lcdOverlay.hidden = true;
+    el.screenMain.style.display = "flex";
+    return false;
+  }
+
+  function render() {
+    const s = settingsStore.get();
+    el.indShift.classList.toggle("active", state.shiftActive);
+    el.indAlpha.classList.toggle("active", state.alphaActive);
+    el.indHyp.classList.toggle("active", state.hypActive);
+    el.indSto.classList.toggle("active", state.stoPending);
+    el.indM.classList.toggle("active", state.memory !== 0);
+    el.indApp.textContent = state.app;
+    el.indMode.textContent = state.angleMode;
+    if (el.indFmt) {
+      el.indFmt.textContent = s.numberFormat === "FIX" ? `FIX${s.fixDigits}` : s.numberFormat === "SCI" ? `SCI${s.sciDigits}` : s.numberFormat;
+    }
+
+    if (state.app === "CMPLX") {
+      el.indSd.textContent = state.complexPolar ? "r∠θ" : "a+bi";
+      el.indSd.classList.toggle("active", state.complexPolar);
+    } else if (state.app === "BASE-N") {
+      el.indSd.textContent = baseLabel(state.baseN.base);
+      el.indSd.classList.toggle("active", state.baseN.base !== 10);
+    } else {
+      const labelMap = { DEC: "DEC", FRAC: "a b/c", IMPR: "d/c", ENG: "ENG", DMS: "° ' \"" };
+      el.indSd.textContent = labelMap[state.formatMode] || "DEC";
+      el.indSd.classList.toggle("active", state.formatMode !== "DEC");
+    }
+
+    el.calculator.classList.toggle("shift-on", state.shiftActive);
+    el.calculator.classList.toggle("alpha-on", state.alphaActive);
+    el.calculator.classList.toggle("powered-off", state.poweredOff);
+
+    if (!renderOverlay()) {
+      el.exprDisplay.innerHTML = editor.toHtml(!state.justEvaluated);
+      el.exprDisplay.scrollLeft = el.exprDisplay.scrollWidth;
+      el.subDisplay.textContent = state.justEvaluated ? state.subText : "";
+
+      el.resultDisplay.classList.remove("error");
+      if (state.justEvaluated) {
+        el.resultDisplay.classList.remove("preview");
+        if (state.hasError) {
+          el.resultDisplay.classList.add("error");
+          el.resultDisplay.textContent = state.errorMessage || "Math ERROR";
+        } else if (state.primeFactorsText) {
+          el.resultDisplay.innerHTML = state.primeFactorsText;
+        } else if (state.app === "CMPLX") {
+          el.resultDisplay.innerHTML = Core.formatComplex(state.lastComplexValue, s, state.complexPolar).html;
+        } else {
+          el.resultDisplay.innerHTML = formatDisplayValue(state.lastResultValue, state.lastExactValue);
+        }
+      } else {
+        const preview = livePreview();
+        el.resultDisplay.classList.add("preview");
+        if (editor.isEmpty()) {
+          el.resultDisplay.classList.remove("preview");
+          el.resultDisplay.textContent = "0";
+        } else if (preview === null) {
+          el.resultDisplay.innerHTML = "&nbsp;";
+        } else if (state.app === "CMPLX") {
+          el.resultDisplay.textContent = "= " + Core.formatComplex(preview, s, state.complexPolar).plain;
+        } else {
+          el.resultDisplay.innerHTML = "= " + Core.formatNumber(preview.value, s).html;
+        }
+      }
+    }
+
+    renderVarsPanel();
+  }
+
+  function renderHistory() {
+    el.historyList.innerHTML = "";
+    if (state.history.length === 0) {
+      const empty = document.createElement("li");
+      empty.className = "history-empty";
+      empty.textContent = "No calculations yet.";
+      el.historyList.appendChild(empty);
+      return;
+    }
+    for (const item of state.history) {
+      const li = document.createElement("li");
+      li.className = "history-item";
+      const valHtml = item.complex
+        ? Core.escapeHtml(Core.formatComplex(Core.ComplexValue.fromNumbers(item.complex.re, item.complex.im), settingsStore.get(), false).plain)
+        : Core.formatNumber(item.value, settingsStore.get()).html;
+      li.innerHTML = `<span class="h-expr">${Core.escapeHtml(item.expr)}</span><span class="h-eq">=</span><span class="h-val">${valHtml}</span>`;
+      li.addEventListener("click", () => {
+        wakeIfAsleep();
+        if (state.justEvaluated) {
+          editor.clear(false);
+          state.justEvaluated = false;
+          state.hasError = false;
+        }
+        if (item.snapshot) {
+          editor.restoreState(item.snapshot);
+        } else {
+          const plain = item.complex
+            ? Core.formatComplex(Core.ComplexValue.fromNumbers(item.complex.re, item.complex.im), settingsStore.get(), false).plain
+            : formatPlainNumber(item.value);
+          editor.insertText(plain);
+        }
+        syncExprSnapshot();
+        render();
+      });
+      el.historyList.appendChild(li);
+    }
+  }
+
+  function renderVarsPanel() {
+    if (!el.varsList) return;
+    const rows = [
+      { name: "Ans", val: state.ans, readonly: true },
+      { name: "PreAns", val: state.preAns, readonly: true },
+      { name: "M", val: state.memory, readonly: false },
+      ...VAR_NAMES.map((k) => ({ name: k, val: state.vars[k], readonly: false })),
+    ];
+    el.varsList.innerHTML = rows.map((r) => `
+      <div class="var-row">
+        <span class="var-name">${r.name}</span>
+        <span class="var-val">${Core.escapeHtml(formatPlainNumber(r.val))}</span>
+        <button type="button" class="var-act" data-var-insert="${r.name}">Insert</button>
+        ${r.readonly ? "" : `<button type="button" class="var-act" data-var-sto="${r.name}">STO</button>`}
+      </div>
+    `).join("");
+
+    el.varsList.querySelectorAll("[data-var-insert]").forEach((b) => {
+      b.addEventListener("click", () => {
+        wakeIfAsleep();
+        if (state.overlay) state.overlay = null;
+        startFreshIfNeeded(false);
+        editor.insertToken(b.dataset.varInsert, b.dataset.varInsert);
+        syncExprSnapshot();
+        render();
+      });
+    });
+    el.varsList.querySelectorAll("[data-var-sto]").forEach((b) => {
+      b.addEventListener("click", () => storeToVariable(b.dataset.varSto));
+    });
+  }
+
+  /* -------------------------------------------------------------------------
+     App Workflows & Evaluation
+     ------------------------------------------------------------------------- */
+
+  function pushHistory(exprText, value, complex = null, snapshot = null) {
+    if (!exprText || !exprText.trim()) return;
+    state.history.unshift({
+      expr: exprText,
+      value,
+      complex: complex ? { re: complex.re, im: complex.im } : null,
+      snapshot,
+    });
+    if (state.history.length > 50) state.history.pop();
+    state.historyCursor = -1;
+    renderHistory();
+    savePersistentState();
+  }
+
+  function doEquals(forceDecimal = false) {
+    if (state.overlay === "HOME") {
+      switchApp(HOME_APPS[state.overlayIndex].id);
+      return;
+    }
+    if (state.overlay === "CATALOG") {
+      selectCatalogItem(state.overlayIndex);
+      return;
+    }
+    if (state.app === "SETTINGS") {
+      activateSettingItem(state.settingsIndex);
+      return;
+    }
+    if (state.app === "BASE-N") {
+      evaluateBaseN();
+      return;
+    }
+    if (state.app === "EQN") {
+      advanceOrSolveEqn();
+      return;
+    }
+    if (state.app === "TABLE") {
+      buildTable();
+      return;
+    }
+    if (state.app === "STAT") {
+      commitStatInput();
+      return;
+    }
+
+    const src = editor.toEngineString();
+    const plainExpr = editor.toPlainText();
+    const snap = editor.serializeState();
+    state.primeFactorsText = null;
+    state.errorPos = null;
+
+    if (forceDecimal) {
+      state.formatMode = "DEC";
+      state.showFraction = false;
+    }
+
+    try {
+      if (state.app === "CMPLX") {
+        const z = Core.evaluateComplex(src, ctx());
+        state.complexAns = z;
+        state.lastComplexValue = z;
+        state.preAns = state.ans;
+        state.preAnsExact = state.ansExact;
+        if (z.isReal()) {
+          state.ans = z.re;
+          state.ansExact = z.exactRe;
+        }
+        state.subText = "";
+        state.hasError = false;
+        pushHistory(plainExpr, z.isReal() ? z.re : z.abs(), z, snap);
+      } else {
+        const res = Core.evaluateReal(src, ctx());
+        state.preAns = state.ans;
+        state.preAnsExact = state.ansExact;
+        state.ans = res.value;
+        state.ansExact = res.exact;
+        state.lastResultValue = res.value;
+        state.lastExactValue = res.exact;
+
+        if (res.polRec && "r" in res.polRec) {
+          state.subText = `r=${formatPlainNumber(res.polRec.r)}, θ=${formatPlainNumber(res.polRec.theta)}`;
+        } else if (res.polRec && "x" in res.polRec) {
+          state.subText = `x=${formatPlainNumber(res.polRec.x)}, y=${formatPlainNumber(res.polRec.y)}`;
+        } else {
+          state.subText = "";
+        }
+
+        if (res.assignVars) {
+          Object.assign(state.vars, res.assignVars);
+          savePersistentState();
+        }
+        state.hasError = false;
+        pushHistory(plainExpr, res.value, null, snap);
+      }
+    } catch (e) {
+      state.hasError = true;
+      state.subText = "";
+      state.errorMessage = e && e.message ? e.message : "Math ERROR";
+      state.errorPos = typeof e?.pos === "number" ? e.pos : null;
+    }
+    state.justEvaluated = true;
+    render();
+  }
+
+  function getCurrentValue() {
+    if (state.justEvaluated) {
+      if (state.hasError) throw new Core.CalcError(state.errorMessage || "Math ERROR");
+      return state.lastResultValue;
+    }
+    const src = editor.toEngineString();
+    if (!src.trim()) return state.ans;
+    return Core.evaluateReal(src, ctx()).value;
+  }
+
+  function storeToVariable(name) {
+    try {
+      const val = getCurrentValue();
+      if (name === "M") state.memory = val;
+      else state.vars[name] = val;
+      state.stoPending = false;
+      state.shiftActive = false;
+      state.alphaActive = false;
+      savePersistentState();
+      showToast(`STO → ${name}`);
+      render();
+    } catch (e) {
+      state.hasError = true;
+      state.errorMessage = e.message || "Math ERROR";
+      state.justEvaluated = true;
+      state.stoPending = false;
+      render();
+    }
+  }
+
+  function activateSettingItem(idx) {
+    const item = SETTINGS_MENU_SCHEMA[idx];
+    if (!item) return;
+    const s = settingsStore.get();
+    if (item.type === "cycle") {
+      const pos = item.options.indexOf(s[item.key]);
+      const next = item.options[(pos + 1) % item.options.length];
+      settingsStore.update({ [item.key]: next });
+    } else if (item.type === "int") {
+      const next = s[item.key] >= item.max ? item.min : s[item.key] + 1;
+      settingsStore.update({ [item.key]: next });
+    } else if (item.type === "bool") {
+      settingsStore.update({ [item.key]: !s[item.key] });
+    } else if (item.key === "resetMemory") {
+      resetAllMemory("ALL");
+      showToast("Memory Reset");
+      state.app = "CALC";
+    }
+    state.angleMode = settingsStore.get().angleMode;
+    render();
+  }
+
+  function switchApp(appId) {
+    state.app = appId;
+    state.overlay = null;
+    state.justEvaluated = false;
+    state.hasError = false;
+    state.shiftActive = false;
+    state.alphaActive = false;
+    state.hypActive = false;
+    state.stoPending = false;
+    if (appId === "EQN" && state.eqn.solutions.length === 0) solveEqn();
+    if (appId === "TABLE" && state.table.rows.length === 0) buildTable();
+    render();
+  }
+
+  function selectCatalogItem(idx) {
+    const items = buildCatalogItems(state.app, Core.PHYS_CONSTS, Core.UNIT_CONVERSIONS);
+    const item = items[idx];
+    if (!item) return;
+    state.overlay = null;
+
+    if (item.action === "primefact") {
+      handleAction("primefact");
+      return;
+    }
+    if (item.conversionId) {
+      try {
+        const val = getCurrentValue();
+        const conv = Core.convertUnit(val, item.conversionId);
+        state.lastResultValue = conv;
+        state.lastExactValue = null;
+        state.ans = conv;
+        state.justEvaluated = true;
+        state.hasError = false;
+        state.subText = item.label;
+      } catch (e) {
+        state.hasError = true;
+        state.errorMessage = e.message || "Math ERROR";
+        state.justEvaluated = true;
+      }
+      render();
+      return;
+    }
+
+    if (state.app === "TABLE") {
+      insertIntoTableField(item.insert);
+    } else {
+      startFreshIfNeeded(false);
+      if (item.template) {
+        editor.insertTemplate(item.template);
+      } else if (ATOMIC_TOKENS.includes(item.insert)) {
+        editor.insertToken(item.insert, item.insert);
+      } else {
+        editor.insertText(item.insert);
+      }
+      syncExprSnapshot();
+    }
+    render();
+  }
+
+  /* ---- BASE-N helpers ---- */
+  function evaluateBaseN() {
+    const raw = state.baseN.expr.trim() || "0";
+    try {
+      state.baseN.value = Core.evaluateBaseN(raw, state.baseN.base, { ...state.vars, Ans: state.ans, M: state.memory });
+      state.baseN.error = "";
+    } catch (e) {
+      state.baseN.error = e.message || "Syntax ERROR";
+    }
+    render();
+  }
+
+  function inputBaseNChar(ch) {
+    const validByBase = {
+      2: /^[01]$/,
+      8: /^[0-7]$/,
+      10: /^[0-9-]$/,
+      16: /^[0-9A-Fa-f]$/,
+    };
+    if (!validByBase[state.baseN.base].test(ch)) return;
+    const upper = ch.toUpperCase();
+    if (state.baseN.expr === "0" && upper !== "-") state.baseN.expr = upper;
+    else state.baseN.expr += upper;
+    evaluateBaseN();
+  }
+
+  /* ---- EQN helpers (temporary until Phase 5 moves to /apps/equation.js) ---- */
+  const Solvers = {
+    solveQuadratic(a, b, c) {
+      if (a === 0) {
+        if (b === 0) return c === 0 ? ["Infinite solutions"] : ["No solution"];
+        return [`x = ${formatPlainNumber(-c / b)}`];
+      }
+      const d = b * b - 4 * a * c;
+      const vx = -b / (2 * a);
+      const vy = a * vx * vx + b * vx + c;
+      const vertexNote = `${a > 0 ? "Min" : "Max"}(${formatPlainNumber(vx)}, ${formatPlainNumber(vy)})`;
+      if (Math.abs(d) < 1e-12) return [`x = ${formatPlainNumber(vx)}`, vertexNote];
+      if (d > 0) {
+        const sd = Math.sqrt(d);
+        return [`x₁ = ${formatPlainNumber((-b + sd) / (2 * a))}`, `x₂ = ${formatPlainNumber((-b - sd) / (2 * a))}`, vertexNote];
+      }
+      const im = Math.sqrt(-d) / (2 * a);
+      const reStr = Math.abs(vx) < 1e-12 ? "0" : formatPlainNumber(vx);
+      const imStr = `${formatPlainNumber(Math.abs(im))}i`;
+      return [`x₁ = ${reStr}+${imStr}`, `x₂ = ${reStr}−${imStr}`, vertexNote];
+    },
+    solveCubic(a, b, c, d) {
+      if (a === 0) return Solvers.solveQuadratic(b, c, d);
+      const p = b / a, q = c / a, r = d / a;
+      const A = q - (p * p) / 3;
+      const B = (2 * p * p * p) / 27 - (p * q) / 3 + r;
+      const disc = (B * B) / 4 + (A * A * A) / 27;
+      const shift = -p / 3;
+      if (disc > 1e-12) {
+        const sd = Math.sqrt(disc);
+        const u = Math.cbrt(-B / 2 + sd);
+        const v = Math.cbrt(-B / 2 - sd);
+        const re = -(u + v) / 2 + shift;
+        const im = (Math.sqrt(3) / 2) * Math.abs(u - v);
+        return [`x₁ = ${formatPlainNumber(u + v + shift)}`, `x₂ = ${formatPlainNumber(re)}+${formatPlainNumber(im)}i`, `x₃ = ${formatPlainNumber(re)}−${formatPlainNumber(im)}i`];
+      }
+      if (Math.abs(disc) <= 1e-12) {
+        if (Math.abs(B) < 1e-12) return [`x = ${formatPlainNumber(shift)} (triple)`];
+        const u = Math.cbrt(-B / 2);
+        return [`x₁ = ${formatPlainNumber(2 * u + shift)}`, `x₂ = ${formatPlainNumber(-u + shift)}`];
+      }
+      const rho = Math.sqrt((-A * A * A) / 27);
+      const phi = Math.acos(Math.max(-1, Math.min(1, -B / (2 * rho))));
+      const mag = 2 * Math.cbrt(rho);
+      return [
+        `x₁ = ${formatPlainNumber(mag * Math.cos(phi / 3) + shift)}`,
+        `x₂ = ${formatPlainNumber(mag * Math.cos((phi + 2 * Math.PI) / 3) + shift)}`,
+        `x₃ = ${formatPlainNumber(mag * Math.cos((phi + 4 * Math.PI) / 3) + shift)}`,
+      ];
+    },
+    solveLinear(matrix) {
+      const n = matrix.length;
+      const m = matrix.map((row) => row.slice());
+      for (let col = 0; col < n; col++) {
+        let pivot = col;
+        for (let r = col + 1; r < n; r++) {
+          if (Math.abs(m[r][col]) > Math.abs(m[pivot][col])) pivot = r;
+        }
+        if (Math.abs(m[pivot][col]) < 1e-12) {
+          const inconsistent = m.some((row) => row.slice(0, n).every((v) => Math.abs(v) < 1e-12) && Math.abs(row[n]) >= 1e-12);
+          return [inconsistent ? "No solution" : "Infinite solutions"];
+        }
+        [m[col], m[pivot]] = [m[pivot], m[col]];
+        const div = m[col][col];
+        for (let j = col; j <= n; j++) m[col][j] /= div;
+        for (let r = 0; r < n; r++) {
+          if (r === col) continue;
+          const f = m[r][col];
+          for (let j = col; j <= n; j++) m[r][j] -= f * m[col][j];
+        }
+      }
+      const labels = ["x", "y", "z", "t"];
+      return m.map((row, idx) => `${labels[idx]} = ${formatPlainNumber(row[n])}`);
+    },
+    stats1Var(data) {
+      if (!data.length) return null;
+      const n = data.length;
+      const sum = data.reduce((a, b) => a + b, 0);
+      const sumSq = data.reduce((a, b) => a + b * b, 0);
+      const mean = sum / n;
+      const varPop = data.reduce((a, b) => a + (b - mean) ** 2, 0) / n;
+      const varSamp = n > 1 ? data.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1) : 0;
+      const sorted = [...data].sort((a, b) => a - b);
+      const median = (arr) => {
+        const mid = Math.floor(arr.length / 2);
+        return arr.length % 2 === 0 ? (arr[mid - 1] + arr[mid]) / 2 : arr[mid];
+      };
+      const med = median(sorted);
+      const q1 = sorted.length >= 2 ? median(sorted.slice(0, Math.floor(n / 2))) : sorted[0];
+      const q3 = sorted.length >= 2 ? median(sorted.slice(Math.ceil(n / 2))) : sorted[0];
+      return { n, mean, sum, sumSq, sigma: Math.sqrt(varPop), s: Math.sqrt(varSamp), min: sorted[0], q1, med, q3, max: sorted[n - 1] };
+    },
+  };
+
+  function eqnFieldNames(type) {
+    if (type === "quad") return ["a", "b", "c"];
+    if (type === "cubic") return ["a", "b", "c", "d"];
+    if (type === "lin2") return ["a₁", "b₁", "c₁", "a₂", "b₂", "c₂"];
+    return ["a₁", "b₁", "c₁", "d₁", "a₂", "b₂", "c₂", "d₂", "a₃", "b₃", "c₃", "d₃"];
+  }
+
+  function setEqnType(type) {
+    state.eqn.type = type;
+    const defaults = {
+      quad: ["1", "-3", "2"],
+      cubic: ["1", "-6", "11", "-6"],
+      lin2: ["1", "1", "5", "2", "-1", "1"],
+      lin3: ["1", "1", "1", "6", "0", "2", "5", "-4", "2", "5", "-1", "27"],
+    };
+    state.eqn.fields = defaults[type].slice();
+    state.eqn.activeField = 0;
+    solveEqn();
+    render();
+  }
+
+  function solveEqn() {
+    const vals = state.eqn.fields.map((s) => {
+      try { return Core.evaluateReal(s || "0", ctx()).value; }
+      catch (_) { return NaN; }
+    });
+    if (vals.some((v) => !Number.isFinite(v))) {
+      state.eqn.solutions = ["Syntax ERROR"];
+      return;
+    }
+    if (state.eqn.type === "quad") state.eqn.solutions = Solvers.solveQuadratic(vals[0], vals[1], vals[2]);
+    else if (state.eqn.type === "cubic") state.eqn.solutions = Solvers.solveCubic(vals[0], vals[1], vals[2], vals[3]);
+    else if (state.eqn.type === "lin2") state.eqn.solutions = Solvers.solveLinear([vals.slice(0, 3), vals.slice(3, 6)]);
+    else state.eqn.solutions = Solvers.solveLinear([vals.slice(0, 4), vals.slice(4, 8), vals.slice(8, 12)]);
+  }
+
+  function advanceOrSolveEqn() {
+    solveEqn();
+    const len = eqnFieldNames(state.eqn.type).length;
+    state.eqn.activeField = (state.eqn.activeField + 1) % len;
+    render();
+  }
+
+  /* ---- TABLE helpers ---- */
+  function buildTable() {
+    const t = state.table;
+    let start, end, step;
+    try {
+      start = Core.evaluateReal(t.start || "0", ctx()).value;
+      end = Core.evaluateReal(t.end || "0", ctx()).value;
+      step = Core.evaluateReal(t.step || "1", ctx()).value;
+    } catch (_) {
+      t.rows = [{ x: "ERR", fx: "Invalid range", gx: "" }];
+      render();
+      return;
+    }
+    if (step === 0 || (end - start) / step < 0) {
+      t.rows = [{ x: "ERR", fx: "Bad step", gx: "" }];
+      render();
+      return;
+    }
+    const rows = [];
+    for (let i = 0; i < 200; i++) {
+      const xv = start + i * step;
+      if ((step > 0 && xv > end + 1e-10) || (step < 0 && xv < end - 1e-10)) break;
+      const localCtx = { ...ctx(), vars: { ...state.vars, x: xv } };
+      let fx = "ERR", gx = "";
+      try { fx = formatPlainNumber(Core.evaluateReal(t.fExpr || "0", localCtx).value); } catch (_) {}
+      if (t.gExpr.trim()) {
+        try { gx = formatPlainNumber(Core.evaluateReal(t.gExpr, localCtx).value); } catch (_) { gx = "ERR"; }
+      }
+      rows.push({ x: formatPlainNumber(xv), fx, gx });
+    }
+    t.rows = rows;
+    t.scroll = 0;
+    render();
+  }
+
+  function insertIntoTableField(str) {
+    const keys = ["fExpr", "gExpr", "start", "end", "step"];
+    const key = keys[state.table.activeField] || "fExpr";
+    state.table[key] += str;
+  }
+
+  /* ---- STAT helpers ---- */
+  function commitStatInput() {
+    const raw = state.stat.input.trim();
+    if (!raw) return;
+    try {
+      const v = Core.evaluateReal(raw, ctx()).value;
+      state.stat.data.push(v);
+      state.stat.input = "";
+      savePersistentState();
+    } catch (_) {
+      showToast("Invalid number");
+    }
+    render();
+  }
+
+  /* -------------------------------------------------------------------------
+     Unified Action Dispatch
+     ------------------------------------------------------------------------- */
+
+  const MODES = ["DEG", "RAD", "GRAD"];
+
+  function trigAction(base) {
+    const hyp = state.hypActive;
+    const shift = state.shiftActive;
+    let fn;
+    if (hyp && shift) fn = "a" + base + "h";
+    else if (hyp) fn = base + "h";
+    else if (shift) fn = "a" + base;
+    else fn = base;
+    editor.insertToken(fn + "(", fn + "(");
+    syncExprSnapshot();
+  }
+
+  function isOperatorClass(action) {
+    return ["add", "sub", "mul", "div", "pow", "pow2", "recip", "percent", "fact"].includes(action);
+  }
+
+  function toggleDrawer(panelEl, toggleBtn) {
+    const willOpen = !panelEl.classList.contains("open");
+    [el.historyPanel, el.varsPanel, el.helpPanel].forEach((p) => p && p.classList.remove("open"));
+    [el.historyToggle, el.varsToggle, el.helpToggle].forEach((b) => b && b.classList.remove("active"));
+    if (willOpen) {
+      panelEl.classList.add("open");
+      if (toggleBtn) toggleBtn.classList.add("active");
+    }
+  }
+
+  function handleAction(action, payload) {
+    if (action !== "power" && wakeIfAsleep()) {
+      if (action === "ac") return;
+    }
+    if (action === "power") {
+      state.poweredOff = !state.poweredOff;
+      resetIdleTimer();
+      render();
+      return;
+    }
+
+    if (state.stoPending && action !== "shift" && action !== "alpha" && action !== "ac") {
+      if (action === "mplus") { storeToVariable("M"); return; }
+    }
+
+    // Overlays
+    if (state.overlay === "HOME") {
+      if (action === "digit" && /^[1-9]$/.test(payload)) {
+        switchApp(HOME_APPS[Number(payload) - 1].id);
+        return;
+      }
+      if (action === "left") {
+        state.overlayIndex = (state.overlayIndex + HOME_APPS.length - 1) % HOME_APPS.length;
+        render();
+        return;
+      }
+      if (action === "right") {
+        state.overlayIndex = (state.overlayIndex + 1) % HOME_APPS.length;
+        render();
+        return;
+      }
+      if (action === "up") {
+        state.overlayIndex = (state.overlayIndex + HOME_APPS.length - 3) % HOME_APPS.length;
+        render();
+        return;
+      }
+      if (action === "down") {
+        state.overlayIndex = (state.overlayIndex + 3) % HOME_APPS.length;
+        render();
+        return;
+      }
+      if (action === "equals") {
+        switchApp(HOME_APPS[state.overlayIndex].id);
+        return;
+      }
+      if (action === "ac" || action === "home") {
+        state.overlay = null;
+        render();
+        return;
+      }
+    }
+
+    if (state.overlay === "CATALOG") {
+      const items = buildCatalogItems(state.app, Core.PHYS_CONSTS, Core.UNIT_CONVERSIONS);
+      if (action === "up") {
+        state.overlayIndex = (state.overlayIndex + items.length - 1) % items.length;
+        render();
+        return;
+      }
+      if (action === "down") {
+        state.overlayIndex = (state.overlayIndex + 1) % items.length;
+        render();
+        return;
+      }
+      if (action === "equals") {
+        selectCatalogItem(state.overlayIndex);
+        return;
+      }
+      if (action === "ac" || action === "catalog") {
+        state.overlay = null;
+        render();
+        return;
+      }
+    }
+
+    if (state.app === "SETTINGS" && !["shift", "alpha", "home", "ac", "historytoggle", "varstoggle", "helptoggle"].includes(action)) {
+      if (action === "up") {
+        state.settingsIndex = (state.settingsIndex + SETTINGS_MENU_SCHEMA.length - 1) % SETTINGS_MENU_SCHEMA.length;
+        render();
+        return;
+      }
+      if (action === "down") {
+        state.settingsIndex = (state.settingsIndex + 1) % SETTINGS_MENU_SCHEMA.length;
+        render();
+        return;
+      }
+      if (action === "equals" || action === "right") {
+        activateSettingItem(state.settingsIndex);
+        return;
+      }
+    }
+
+    // App-specific routing
+    if (state.app === "BASE-N" && !["shift", "alpha", "home", "ac", "del", "sd", "historytoggle", "varstoggle", "helptoggle"].includes(action)) {
+      if (action === "digit") { inputBaseNChar(payload); return; }
+      if (state.baseN.base === 16 && ["recip", "pow2", "sqrt", "pow", "log", "hyp"].includes(action)) {
+        const hexMap = { recip: "A", pow2: "B", sqrt: "C", pow: "D", log: "E", hyp: "F" };
+        inputBaseNChar(hexMap[action]);
+        return;
+      }
+      if (action === "sub") { inputBaseNChar("-"); return; }
+      if (action === "equals") { evaluateBaseN(); return; }
+    }
+
+    if (state.app === "EQN" && !["shift", "alpha", "home", "ac", "historytoggle", "varstoggle", "helptoggle"].includes(action)) {
+      const names = eqnFieldNames(state.eqn.type);
+      if (action === "left") { state.eqn.activeField = (state.eqn.activeField + names.length - 1) % names.length; render(); return; }
+      if (action === "right") { state.eqn.activeField = (state.eqn.activeField + 1) % names.length; render(); return; }
+      if (action === "del") {
+        const idx = state.eqn.activeField;
+        state.eqn.fields[idx] = (state.eqn.fields[idx] || "").slice(0, -1);
+        render();
+        return;
+      }
+      if (action === "digit" || action === "dot" || action === "sub") {
+        const ch = action === "digit" ? payload : action === "dot" ? "." : "-";
+        const idx = state.eqn.activeField;
+        state.eqn.fields[idx] = (state.eqn.fields[idx] || "") + ch;
+        render();
+        return;
+      }
+      if (action === "equals") { advanceOrSolveEqn(); return; }
+    }
+
+    if (state.app === "TABLE" && !["shift", "alpha", "home", "catalog", "ac", "historytoggle", "varstoggle", "helptoggle"].includes(action)) {
+      const keys = ["fExpr", "gExpr", "start", "end", "step"];
+      if (action === "up") { state.table.scroll = Math.max(0, state.table.scroll - 1); render(); return; }
+      if (action === "down") { state.table.scroll = Math.min(Math.max(0, state.table.rows.length - 4), state.table.scroll + 1); render(); return; }
+      if (action === "left") { state.table.activeField = (state.table.activeField + 4) % 5; render(); return; }
+      if (action === "right") { state.table.activeField = (state.table.activeField + 1) % 5; render(); return; }
+      if (action === "del") {
+        const k = keys[state.table.activeField];
+        state.table[k] = state.table[k].slice(0, -1);
+        render();
+        return;
+      }
+      if (action === "equals") { buildTable(); return; }
+    }
+
+    if (state.app === "STAT" && !["shift", "alpha", "home", "ac", "historytoggle", "varstoggle", "helptoggle"].includes(action)) {
+      if (action === "digit" || action === "dot" || action === "sub") {
+        state.stat.input += action === "digit" ? payload : action === "dot" ? "." : "-";
+        render();
+        return;
+      }
+      if (action === "del") {
+        if (state.stat.input.length > 0) state.stat.input = state.stat.input.slice(0, -1);
+        else state.stat.data.pop();
+        render();
+        return;
+      }
+      if (action === "equals") { commitStatInput(); return; }
+    }
+
+    // Standard global & CALC/CMPLX actions
+    switch (action) {
+      case "shift":
+        state.shiftActive = !state.shiftActive;
+        if (state.shiftActive) state.alphaActive = false;
+        render();
+        return;
+      case "alpha":
+        state.alphaActive = !state.alphaActive;
+        if (state.alphaActive) state.shiftActive = false;
+        render();
+        return;
+      case "home":
+        if (state.shiftActive) {
+          state.shiftActive = false;
+          switchApp("SETTINGS");
+          return;
+        }
+        state.overlay = state.overlay === "HOME" ? null : "HOME";
+        state.overlayIndex = Math.max(0, HOME_APPS.findIndex((a) => a.id === state.app));
+        state.shiftActive = false;
+        state.alphaActive = false;
+        render();
+        return;
+      case "catalog":
+        state.overlay = state.overlay === "CATALOG" ? null : "CATALOG";
+        state.overlayIndex = 0;
+        state.shiftActive = false;
+        state.alphaActive = false;
+        render();
+        return;
+      case "hyp":
+        state.hypActive = !state.hypActive;
+        state.shiftActive = false;
+        render();
+        return;
+      case "mode":
+        if (state.shiftActive) {
+          state.formatMode = "ENG";
+          state.showFraction = false;
+          state.shiftActive = false;
+        } else {
+          const idx = MODES.indexOf(state.angleMode);
+          state.angleMode = MODES[(idx + 1) % MODES.length];
+          settingsStore.update({ angleMode: state.angleMode });
+        }
+        render();
+        return;
+      case "eng":
+        state.formatMode = "ENG";
+        state.showFraction = false;
+        state.shiftActive = false;
+        render();
+        return;
+      case "undo":
+        if (editor.undo()) {
+          state.justEvaluated = false;
+          state.hasError = false;
+          syncExprSnapshot();
+          showToast("UNDO");
+        }
+        state.shiftActive = false;
+        render();
+        return;
+      case "primefact": {
+        try {
+          const v = getCurrentValue();
+          if (!Number.isInteger(v) || v <= 1) throw new Core.CalcError(Core.ERROR_TYPES.MATH);
+          const pf = Core.formatPrimeFactors(Core.primeFactorize(v));
+          state.primeFactorsText = pf.html;
+          state.justEvaluated = true;
+          state.hasError = false;
+        } catch (e) {
+          state.hasError = true;
+          state.errorMessage = e.message || "Math ERROR";
+          state.justEvaluated = true;
+        }
+        state.shiftActive = false;
+        render();
+        return;
+      }
+      case "mplus":
+        try {
+          const v = getCurrentValue();
+          if (state.shiftActive) {
+            state.memory = v;
+            showToast("STO → M");
+          } else {
+            state.memory += v;
+            showToast("M+");
+          }
+          state.shiftActive = false;
+          savePersistentState();
+        } catch (e) {
+          state.hasError = true;
+          state.errorMessage = e.message || "Math ERROR";
+          state.justEvaluated = true;
+        }
+        render();
+        return;
+      case "mminus":
+        if (state.shiftActive) {
+          state.shiftActive = false;
+          toggleDrawer(el.varsPanel, el.varsToggle);
+          render();
+          return;
+        }
+        try {
+          state.memory -= getCurrentValue();
+          savePersistentState();
+          showToast("M−");
+        } catch (e) {
+          state.hasError = true;
+          state.errorMessage = e.message || "Math ERROR";
+          state.justEvaluated = true;
+        }
+        render();
+        return;
+      case "mclear":
+        state.memory = 0;
+        state.shiftActive = false;
+        savePersistentState();
+        showToast("M Cleared");
+        render();
+        return;
+      case "left":
+        if (state.justEvaluated) {
+          const jumpPos = state.hasError ? state.errorPos : null;
+          state.justEvaluated = false;
+          state.hasError = false;
+          state.primeFactorsText = null;
+          if (jumpPos !== null) editor.jumpToEnginePos(jumpPos);
+          else if (state.shiftActive) editor.moveHome();
+          else editor.moveEnd();
+        } else {
+          if (state.shiftActive) editor.moveHome();
+          else editor.moveLeft();
+        }
+        syncExprSnapshot();
+        state.shiftActive = false;
+        render();
+        return;
+      case "right":
+        if (state.justEvaluated) {
+          const jumpPos = state.hasError ? state.errorPos : null;
+          state.justEvaluated = false;
+          state.hasError = false;
+          state.primeFactorsText = null;
+          if (jumpPos !== null) editor.jumpToEnginePos(jumpPos);
+          else if (state.shiftActive) editor.moveEnd();
+          else editor.moveHome();
+        } else {
+          if (state.shiftActive) editor.moveEnd();
+          else editor.moveRight();
+        }
+        syncExprSnapshot();
+        state.shiftActive = false;
+        render();
+        return;
+      case "up":
+        if (!state.justEvaluated && editor.moveUp()) {
+          syncExprSnapshot();
+          render();
+          return;
+        }
+        if (state.history.length > 0) {
+          state.historyCursor = Math.min(state.history.length - 1, state.historyCursor + 1);
+          const item = state.history[state.historyCursor];
+          if (item.snapshot) editor.restoreState(item.snapshot);
+          else editor.loadFromString(item.expr, ATOMIC_TOKENS);
+          syncExprSnapshot();
+          state.justEvaluated = false;
+          state.hasError = false;
+          state.primeFactorsText = null;
+          render();
+        }
+        return;
+      case "down":
+        if (!state.justEvaluated && editor.moveDown()) {
+          syncExprSnapshot();
+          render();
+          return;
+        }
+        if (state.historyCursor > 0) {
+          state.historyCursor -= 1;
+          const item = state.history[state.historyCursor];
+          if (item.snapshot) editor.restoreState(item.snapshot);
+          else editor.loadFromString(item.expr, ATOMIC_TOKENS);
+          syncExprSnapshot();
+          state.justEvaluated = false;
+          state.hasError = false;
+          state.primeFactorsText = null;
+          render();
+        } else if (state.historyCursor === 0) {
+          state.historyCursor = -1;
+          editor.clear(false);
+          syncExprSnapshot();
+          render();
+        }
+        return;
+      case "del":
+        if (state.shiftActive) {
+          handleAction("undo");
+          return;
+        }
+        if (state.app === "BASE-N") {
+          state.baseN.expr = state.baseN.expr.length > 1 ? state.baseN.expr.slice(0, -1) : "0";
+          evaluateBaseN();
+          return;
+        }
+        if (state.justEvaluated) {
+          if (state.hasError && state.errorPos !== null) {
+            state.justEvaluated = false;
+            state.hasError = false;
+            editor.jumpToEnginePos(state.errorPos);
+          } else {
+            editor.clear(true);
+            state.subText = "";
+            state.justEvaluated = false;
+            state.hasError = false;
+          }
+        } else {
+          editor.deleteBackward();
+        }
+        syncExprSnapshot();
+        state.primeFactorsText = null;
+        state.shiftActive = false;
+        render();
+        return;
+      case "ac":
+        state.overlay = null;
+        if (state.app === "SETTINGS") state.app = "CALC";
+        editor.clear(true);
+        syncExprSnapshot();
+        state.subText = "";
+        state.primeFactorsText = null;
+        state.justEvaluated = false;
+        state.hasError = false;
+        state.errorPos = null;
+        state.shiftActive = false;
+        state.alphaActive = false;
+        state.hypActive = false;
+        state.stoPending = false;
+        state.historyCursor = -1;
+        if (state.app === "BASE-N") { state.baseN.expr = "0"; state.baseN.value = 0; state.baseN.error = ""; }
+        if (state.app === "STAT") {
+          if (state.stat.input) state.stat.input = "";
+          else state.stat.data = [];
+        }
+        if (state.app === "TABLE") {
+          const keys = ["fExpr", "gExpr", "start", "end", "step"];
+          state.table[keys[state.table.activeField]] = "";
+        }
+        render();
+        return;
+      case "sd":
+        state.primeFactorsText = null;
+        if (state.app === "CMPLX") {
+          state.complexPolar = !state.complexPolar;
+        } else if (state.app === "BASE-N") {
+          const order = [10, 16, 2, 8];
+          state.baseN.base = order[(order.indexOf(state.baseN.base) + 1) % order.length];
+          state.baseN.expr = Core.formatInt32(state.baseN.value, state.baseN.base);
+        } else if (state.shiftActive) {
+          state.formatMode = "DMS";
+          state.showFraction = false;
+        } else {
+          const idx = FORMAT_MODES.indexOf(state.formatMode);
+          state.formatMode = FORMAT_MODES[(idx + 1) % FORMAT_MODES.length];
+          state.showFraction = state.formatMode === "FRAC" || state.formatMode === "IMPR";
+        }
+        state.shiftActive = false;
+        render();
+        return;
+      case "historytoggle":
+        toggleDrawer(el.historyPanel, el.historyToggle);
+        return;
+      case "varstoggle":
+        toggleDrawer(el.varsPanel, el.varsToggle);
+        return;
+      case "helptoggle":
+        toggleDrawer(el.helpPanel, el.helpToggle);
+        return;
+      case "equals":
+        doEquals(state.shiftActive);
+        state.shiftActive = false;
+        state.alphaActive = false;
+        state.hypActive = false;
+        return;
+    }
+
+    // Insertion actions
+    const insertPayload = payload;
+    if (state.app === "TABLE") {
+      if (action === "digit") insertIntoTableField(insertPayload);
+      else if (action === "ans" || action === "varx") insertIntoTableField("x");
+      else if (action === "sin" || action === "cos" || action === "tan") {
+        const fn = (state.shiftActive ? "a" : "") + action + (state.hypActive ? "h" : "") + "(";
+        insertIntoTableField(fn);
+      } else if (insertPayload) {
+        insertIntoTableField(insertPayload);
+      }
+      state.shiftActive = false;
+      state.alphaActive = false;
+      render();
+      return;
+    }
+
+    startFreshIfNeeded(isOperatorClass(action));
+
+    switch (action) {
+      case "digit":
+        editor.insertChar(insertPayload);
+        break;
+      case "frac":
+        if (state.shiftActive) {
+          const cur = settingsStore.get().fractionMode;
+          settingsStore.update({ fractionMode: cur === "MIXED" ? "IMPROPER" : "MIXED" });
+          showToast(settingsStore.get().fractionMode);
+        } else {
+          editor.insertTemplate("frac");
+        }
+        break;
+      case "varx":
+        if (state.shiftActive) editor.insertToken("f(", "f(");
+        else editor.insertChar("x");
+        break;
+      case "integ":
+        editor.insertTemplate(state.shiftActive ? "deriv" : "integ");
+        break;
+      case "sum":
+        if (state.shiftActive) { handleAction("primefact"); return; }
+        editor.insertTemplate("sum");
+        break;
+      case "sin":
+        trigAction("sin");
+        break;
+      case "cos":
+        trigAction("cos");
+        break;
+      case "tan":
+        trigAction("tan");
+        break;
+      case "mrecall":
+        editor.insertToken("M", "M");
+        break;
+      case "ans":
+        editor.insertToken(state.shiftActive ? "PreAns" : "Ans", state.shiftActive ? "PreAns" : "Ans");
+        break;
+      case "tenpow": {
+        const curText = editor.toEngineString();
+        const needsOne = curText === "" || /[+\-×÷*/^(,]$/.test(curText);
+        if (state.shiftActive) editor.insertChar("π");
+        else editor.insertToken(needsOne ? "1×10^" : "×10^", needsOne ? "1×10^" : "×10^");
+        break;
+      }
+      default:
+        if (insertPayload) {
+          if (ATOMIC_TOKENS.includes(insertPayload)) editor.insertToken(insertPayload, insertPayload);
+          else editor.insertText(insertPayload);
+        }
+    }
+
+    syncExprSnapshot();
+    state.shiftActive = false;
+    state.alphaActive = false;
+    if (["sin", "cos", "tan"].includes(action)) state.hypActive = false;
+    render();
+  }
+
+  /* -------------------------------------------------------------------------
+     DOM Wiring & Tactile Keyboard Integration
+     ------------------------------------------------------------------------- */
+
+  function flashKeyButton(btn) {
+    if (!btn) return;
+    btn.classList.add("key-pressed");
+    clearTimeout(btn._pressTimer);
+    btn._pressTimer = setTimeout(() => btn.classList.remove("key-pressed"), 130);
+  }
+
+  function flashAction(action, digit) {
+    const btn = [...document.querySelectorAll(".key")].find(
+      (b) => b.dataset.action === action && (digit === undefined || b.dataset.digit === digit)
+    );
+    flashKeyButton(btn);
+  }
+
+  document.querySelectorAll(".key").forEach((btn) => {
+    const action = btn.dataset.action;
+    const insertText = btn.dataset.insert;
+    const shiftInsert = btn.dataset.shiftInsert;
+    const alphaInsert = btn.dataset.alphaInsert;
+    const shiftAction = btn.dataset.shiftAction;
+
+    btn.addEventListener("click", () => {
+      btn.blur();
+      if (wakeIfAsleep() && action === "ac") return;
+
+      if (state.alphaActive && alphaInsert !== undefined && !["shift", "alpha", "ac", "del", "home", "catalog"].includes(action)) {
+        if (state.app === "TABLE") {
+          insertIntoTableField(alphaInsert);
+          state.alphaActive = false;
+          render();
+          return;
+        }
+        startFreshIfNeeded(false);
+        editor.insertText(alphaInsert);
+        syncExprSnapshot();
+        state.alphaActive = false;
+        render();
+        return;
+      }
+
+      if (action === "digit") {
+        handleAction("digit", btn.dataset.digit);
+        return;
+      }
+
+      if (action === "tenpow" && !state.shiftActive) {
+        handleAction("tenpow");
+        return;
+      }
+
+      if (insertText !== undefined) {
+        if (state.app === "BASE-N" && state.baseN.base === 16 && ["recip", "pow2", "sqrt", "pow", "log"].includes(action)) {
+          handleAction(action);
+          return;
+        }
+        const text = state.shiftActive && shiftInsert !== undefined ? shiftInsert : insertText;
+        if (state.app === "TABLE") {
+          insertIntoTableField(text);
+          state.shiftActive = false;
+          render();
+          return;
+        }
+        const treatAsOp =
+          (!state.shiftActive && isOperatorClass(action)) ||
+          (state.shiftActive && ["^3", "ˣ√(", " mod "].includes(shiftInsert));
+        startFreshIfNeeded(treatAsOp);
+
+        // Use structured 2D templates for roots/powers/abs in CALC/CMPLX when appropriate
+        if (text === "sqrt(") editor.insertTemplate("sqrt");
+        else if (text === "ˣ√(") editor.insertTemplate("nroot");
+        else if (text === "^2") editor.insertTemplate("pow2");
+        else if (text === "^3") editor.insertTemplate("pow3");
+        else if (text === "^(-1)") editor.insertTemplate("recip");
+        else if (text === "^") editor.insertTemplate("pow");
+        else if (ATOMIC_TOKENS.includes(text)) editor.insertToken(text, text);
+        else editor.insertText(text);
+
+        syncExprSnapshot();
+        state.shiftActive = false;
+        render();
+        return;
+      }
+
+      handleAction(action, state.shiftActive && shiftAction ? shiftAction : undefined);
+    });
+  });
+
+  if (el.powerBtn) el.powerBtn.addEventListener("click", () => handleAction("power"));
+  el.indApp.addEventListener("click", () => handleAction("home"));
+  el.indMode.addEventListener("click", () => handleAction("mode"));
+  el.indSd.addEventListener("click", () => handleAction("sd"));
+  el.resultDisplay.addEventListener("click", () => copyCurrentResult());
+
+  el.historyToggle.addEventListener("click", () => handleAction("historytoggle"));
+  if (el.varsToggle) el.varsToggle.addEventListener("click", () => handleAction("varstoggle"));
+  if (el.helpToggle) el.helpToggle.addEventListener("click", () => handleAction("helptoggle"));
+
+  el.clearHistory.addEventListener("click", (e) => {
+    e.stopPropagation();
+    state.history = [];
+    state.historyCursor = -1;
+    savePersistentState();
+    renderHistory();
+  });
+
+  if (el.clearVars) {
+    el.clearVars.addEventListener("click", (e) => {
+      e.stopPropagation();
+      resetAllMemory("VARS");
+      render();
+      showToast("Vars Reset");
+    });
+  }
+
+  document.querySelectorAll("[data-close-drawer]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = document.getElementById(btn.dataset.closeDrawer);
+      if (target) target.classList.remove("open");
+      [el.historyToggle, el.varsToggle, el.helpToggle].forEach((b) => b && b.classList.remove("active"));
+    });
+  });
+
+  function copyCurrentResult() {
+    const txt = el.resultDisplay.textContent.replace(/^=\s*/, "").trim();
+    if (!txt || txt === "Math ERROR" || txt === "Syntax ERROR") return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => showToast("COPIED")).catch(() => {});
+    } else {
+      showToast("COPIED");
+    }
+  }
+
+  function pasteText(raw) {
+    if (!raw) return;
+    const clean = raw
+      .trim()
+      .replace(/\*/g, "×")
+      .replace(/\//g, "÷")
+      .replace(/\bpi\b/gi, "π")
+      .replace(/\s+/g, "");
+    if (!clean) return;
+    startFreshIfNeeded(false);
+    editor.insertText(clean);
+    syncExprSnapshot();
+    render();
+  }
+
+  document.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+
+    if (wakeIfAsleep() && e.key === "Escape") return;
+
+    if (e.ctrlKey || e.metaKey) {
+      const lk = e.key.toLowerCase();
+      if (lk === "c") copyCurrentResult();
+      else if (lk === "v" && navigator.clipboard && navigator.clipboard.readText) {
+        e.preventDefault();
+        navigator.clipboard.readText().then(pasteText).catch(() => {});
+      } else if (lk === "z") {
+        e.preventDefault();
+        handleAction("undo");
+      }
+      return;
+    }
+    if (e.altKey) return;
+
+    const k = e.key;
+
+    if (k === "F1" || k === "?") { e.preventDefault(); handleAction("helptoggle"); return; }
+    if (k === "F2") { e.preventDefault(); flashAction("shift"); handleAction("shift"); return; }
+    if (k === "F3") { e.preventDefault(); flashAction("catalog"); handleAction("catalog"); return; }
+    if (k === "F4") { e.preventDefault(); flashAction("home"); handleAction("home"); return; }
+    if (k === "\\") { e.preventDefault(); flashAction("alpha"); handleAction("alpha"); return; }
+
+    if (/^[0-9]$/.test(k)) {
+      flashAction("digit", k);
+      handleAction("digit", k);
+      return;
+    }
+
+    if ((state.alphaActive || (state.app === "BASE-N" && state.baseN.base === 16)) && /^[a-fA-Fxyi]$/.test(k)) {
+      if (state.app === "BASE-N" && state.baseN.base === 16 && /^[a-fA-F]$/.test(k)) {
+        const hexBtns = { A: "recip", B: "pow2", C: "sqrt", D: "pow", E: "log", F: "hyp" };
+        flashAction(hexBtns[k.toUpperCase()]);
+        inputBaseNChar(k.toUpperCase());
+        return;
+      }
+      if (state.alphaActive) {
+        const ch = /^[a-fA-F]$/.test(k) ? k.toUpperCase() : k.toLowerCase();
+        startFreshIfNeeded(false);
+        editor.insertText(ch);
+        syncExprSnapshot();
+        state.alphaActive = false;
+        render();
+        return;
+      }
+    }
+
+    if (k === "Enter" || k === "=") { e.preventDefault(); flashAction("equals"); handleAction("equals"); return; }
+    if (k === "Backspace") { e.preventDefault(); flashAction("del"); handleAction("del"); return; }
+    if (k === "Escape") {
+      if (el.helpPanel.classList.contains("open") || el.historyPanel.classList.contains("open") || el.varsPanel.classList.contains("open")) {
+        [el.historyPanel, el.varsPanel, el.helpPanel].forEach((p) => p && p.classList.remove("open"));
+        [el.historyToggle, el.varsToggle, el.helpToggle].forEach((b) => b && b.classList.remove("active"));
+        return;
+      }
+      flashAction("ac");
+      handleAction("ac");
+      return;
+    }
+    if (k === "Delete") { flashAction("ac"); handleAction("ac"); return; }
+
+    if (k === "ArrowLeft") { e.preventDefault(); flashAction("left"); if (e.shiftKey) state.shiftActive = true; handleAction("left"); return; }
+    if (k === "ArrowRight") { e.preventDefault(); flashAction("right"); if (e.shiftKey) state.shiftActive = true; handleAction("right"); return; }
+    if (k === "Home") { e.preventDefault(); flashAction("left"); state.shiftActive = true; handleAction("left"); return; }
+    if (k === "End") { e.preventDefault(); flashAction("right"); state.shiftActive = true; handleAction("right"); return; }
+    if (k === "ArrowUp") { e.preventDefault(); flashAction("up"); handleAction("up"); return; }
+    if (k === "ArrowDown") { e.preventDefault(); flashAction("down"); handleAction("down"); return; }
+
+    if (state.overlay) {
+      if (/^[a-fA-F]$/.test(k) && state.overlay === "HOME") {
+        const idx = HOME_APPS.findIndex((a) => a.num === k.toUpperCase());
+        if (idx >= 0) switchApp(HOME_APPS[idx].id);
+      }
+      return;
+    }
+
+    if (k === ".") { flashAction("dot"); if (state.app === "EQN" || state.app === "STAT") { handleAction("dot"); } else if (state.app === "TABLE") { insertIntoTableField("."); render(); } else if (state.app !== "BASE-N") { startFreshIfNeeded(false); editor.insertChar("."); syncExprSnapshot(); state.shiftActive = false; render(); } return; }
+    if (k === "-") { flashAction("sub"); if (state.app === "EQN" || state.app === "STAT" || state.app === "BASE-N") { handleAction("sub"); } else if (state.app === "TABLE") { insertIntoTableField("-"); render(); } else { startFreshIfNeeded(true); editor.insertChar("-"); syncExprSnapshot(); state.shiftActive = false; render(); } return; }
+
+    if (k === "f" || k === "`") { flashAction("sd"); handleAction("sd"); return; }
+    if (k === "m") { flashAction("mode"); handleAction("mode"); return; }
+    if (k === "u") { handleAction("undo"); return; }
+
+    if (!["CALC", "CMPLX", "TABLE"].includes(state.app)) return;
+
+    if (k === "+") { flashAction("add"); if (state.app === "TABLE") { insertIntoTableField("+"); render(); } else { startFreshIfNeeded(true); editor.insertChar("+"); syncExprSnapshot(); state.shiftActive = false; render(); } return; }
+    if (k === "*") { flashAction("mul"); if (state.app === "TABLE") { insertIntoTableField("×"); render(); } else { startFreshIfNeeded(true); editor.insertChar("×"); syncExprSnapshot(); state.shiftActive = false; render(); } return; }
+    if (k === "/") { e.preventDefault(); flashAction("div"); if (state.app === "TABLE") { insertIntoTableField("÷"); render(); } else { startFreshIfNeeded(true); editor.insertChar("÷"); syncExprSnapshot(); state.shiftActive = false; render(); } return; }
+    if (k === "^") { flashAction("pow"); if (state.app === "TABLE") { insertIntoTableField("^"); render(); } else { startFreshIfNeeded(true); editor.insertTemplate("pow"); syncExprSnapshot(); state.shiftActive = false; render(); } return; }
+    if (k === "(") { flashAction("lparen"); if (state.app === "TABLE") { insertIntoTableField("("); render(); } else { startFreshIfNeeded(false); editor.insertChar("("); syncExprSnapshot(); state.shiftActive = false; render(); } return; }
+    if (k === ")") {
+      flashAction("rparen");
+      if (state.app === "TABLE") {
+        insertIntoTableField(")");
+        render();
+        return;
+      }
+      startFreshIfNeeded(false);
+      const info = editor.activeRowInfo();
+      let exitPow = false;
+      if (info && info.parentNode && info.parentNode.kind === "pow" && info.row.items[0]?.ch === "(") {
+        let depth = 0;
+        for (const item of info.row.items) {
+          if (item.kind === "char" && item.ch === "(") depth++;
+          else if (item.kind === "char" && item.ch === ")") depth--;
+          else if (item.kind === "token" && item.text.endsWith("(")) depth++;
+        }
+        if (depth === 1) exitPow = true;
+      }
+      editor.insertChar(")");
+      if (exitPow) editor.moveRight();
+      syncExprSnapshot();
+      state.shiftActive = false;
+      render();
+      return;
+    }
+    if (k === ",") { startFreshIfNeeded(false); editor.insertChar(","); syncExprSnapshot(); state.shiftActive = false; render(); return; }
+    if (k === "%") { flashAction("percent"); startFreshIfNeeded(true); editor.insertChar("%"); syncExprSnapshot(); state.shiftActive = false; render(); return; }
+    if (k === "!") { flashAction("fact"); startFreshIfNeeded(true); editor.insertChar("!"); syncExprSnapshot(); state.shiftActive = false; render(); return; }
+
+    const insertShortcut = (action, str, isOp = false, tpl = null) => {
+      flashAction(action);
+      if (state.app === "TABLE") { insertIntoTableField(str); render(); return; }
+      startFreshIfNeeded(isOp);
+      if (tpl) editor.insertTemplate(tpl);
+      else if (ATOMIC_TOKENS.includes(str)) editor.insertToken(str, str);
+      else editor.insertText(str);
+      syncExprSnapshot();
+      state.shiftActive = false;
+      render();
+    };
+
+    switch (k) {
+      case "s": flashAction("sin"); handleAction("sin"); return;
+      case "S": flashAction("sin"); state.shiftActive = true; handleAction("sin"); return;
+      case "c": flashAction("cos"); handleAction("cos"); return;
+      case "C": flashAction("cos"); state.shiftActive = true; handleAction("cos"); return;
+      case "t": flashAction("tan"); handleAction("tan"); return;
+      case "T": flashAction("tan"); state.shiftActive = true; handleAction("tan"); return;
+      case "h": flashAction("hyp"); handleAction("hyp"); return;
+      case "l": insertShortcut("log", "log("); return;
+      case "L": insertShortcut("log", "10^("); return;
+      case "n": insertShortcut("ln", "ln("); return;
+      case "N": insertShortcut("ln", "exp("); return;
+      case "r": insertShortcut("sqrt", "sqrt(", false, "sqrt"); return;
+      case "R": insertShortcut("sqrt", "cbrt("); return;
+      case "q": insertShortcut("pow2", "^2", true, "pow2"); return;
+      case "Q": insertShortcut("pow2", "^3", true, "pow3"); return;
+      case "i":
+        if (state.app === "CMPLX") insertShortcut("tan", "i");
+        else insertShortcut("recip", "^(-1)", true, "recip");
+        return;
+      case "I": insertShortcut("recip", "^(-1)", true, "recip"); return;
+      case "p": insertShortcut("const-pi", "π"); return;
+      case "P": insertShortcut("rparen", "nPr("); return;
+      case "e": insertShortcut("const-e", "e"); return;
+      case "E": flashAction("tenpow"); handleAction("tenpow"); return;
+      case "a": flashAction("ans"); handleAction("ans"); return;
+      case "A": insertShortcut("recip", "abs("); return;
+      case "x": insertShortcut("varx", "x"); return;
+      case "y": insertShortcut("cos", "y"); return;
+      case "M": flashAction("mplus"); handleAction("mplus"); return;
+    }
+  });
+
+  document.addEventListener("paste", (e) => {
+    const tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA") return;
+    const text = e.clipboardData && e.clipboardData.getData("text");
+    if (text) {
+      e.preventDefault();
+      pasteText(text);
+    }
+  });
+
+  /* Compatibility shims for CalcEngine / ComplexEngine / Solvers */
+  const CalcEngineCompat = {
+    evaluate: (src, c) => Core.evaluateReal(src, c || ctx()).value,
+    evaluateRich: (src, c) => Core.evaluateReal(src, c || ctx()),
+    tokenize: Core.tokenize,
+    PHYS_CONSTS: Core.PHYS_CONSTS,
+  };
+  const ComplexEngineCompat = {
+    evaluate: (src, c) => Core.evaluateComplex(src, c || ctx()),
+    format: (z, polar, angleMode) => Core.formatComplex(z, { angleMode }, polar).plain,
+    abs: (z) => z.abs(),
+    argRad: (z) => z.argRad(),
+  };
+
+  /* Initial boot */
+  loadPersistentState();
+  renderHistory();
+  render();
+  resetIdleTimer();
+
+  global.CalcEngine = CalcEngineCompat;
+  global.ComplexEngine = ComplexEngineCompat;
+  global.Solvers = Solvers;
+  global.state = state;
+  global.editor = editor;
+  global.settingsStore = settingsStore;
+  global.ctx = ctx;
+  global.handleAction = handleAction;
+  global.formatNumber = (x) => Core.formatNumber(x, settingsStore.get()).html;
+})(typeof globalThis !== "undefined" ? globalThis : window);

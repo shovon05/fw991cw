@@ -11,11 +11,14 @@ const path = require("path");
 
 const ROOT = path.join(__dirname, "..");
 const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
-const script = fs.readFileSync(path.join(ROOT, "script.js"), "utf8");
 
 function boot() {
   const dom = new JSDOM(html, { runScripts: "outside-only", url: "http://localhost/" });
-  dom.window.eval(script);
+  const scriptSrcs = [...html.matchAll(/<script\s+src="([^"]+)"\s*><\/script>/g)].map((m) => m[1]);
+  for (const src of scriptSrcs) {
+    const code = fs.readFileSync(path.join(ROOT, src), "utf8");
+    dom.window.eval(code);
+  }
   return { win: dom.window, doc: dom.window.document };
 }
 
