@@ -6,7 +6,7 @@ How to use this file:
 - Fill in the **Module** (file/folder) and **Test** (test name/file) columns when you finish an item.
 - Keep this file updated continuously; it is the progress record that lets any session resume.
 
-Progress summary (update as you go): `43 / 167 done`
+Progress summary (update as you go): `73 / 167 done`
 
 ---
 
@@ -18,7 +18,7 @@ Progress summary (update as you go): `43 / 167 done`
 | A2 | Natural Textbook Display (fractions, roots, powers, integrals, sigma, matrices) | DONE | ui/editor2d.js | tests/ui/editor_display.test.js |
 | A3 | 2D expression editor with structured cursor movement | DONE | ui/editor2d.js | tests/ui/editor_display.test.js |
 | A4 | Icon-based HOME menu with cursor navigation | DONE | ui/menus.js | tests/ui/editor_display.test.js |
-| A5 | List display for results where applicable | IN PROGRESS | ui/controller.js | |
+| A5 | List display for results where applicable | DONE | ui/controller.js | tests/apps/calculate_sci.test.js |
 | A6 | On-screen keypad with SHIFT and ALPHA layers | DONE | index.html, ui/controller.js | tests/engine.test.js |
 | A7 | Physical keyboard mapping | DONE | ui/controller.js | tests/engine.test.js |
 | A8 | Fast typing (rapid key input, no dropped keys) | DONE | ui/controller.js | tests/engine.test.js |
@@ -26,10 +26,10 @@ Progress summary (update as you go): `43 / 167 done`
 | A10 | Number format: Sci | DONE | engine/format/formatter.js, ui/controller.js | tests/engine/formatter_settings.test.js |
 | A11 | Number format: Norm 1 / Norm 2 | DONE | engine/format/formatter.js, ui/controller.js | tests/engine/formatter_settings.test.js |
 | A12 | Engineering notation | DONE | engine/format/formatter.js, ui/controller.js | tests/engine.test.js |
-| A13 | Engineering symbols (k, M, G, m, u, n, p...) | IN PROGRESS | engine/format/formatter.js, ui/menus.js | tests/engine/formatter_settings.test.js |
+| A13 | Engineering symbols (k, M, G, m, u, n, p...) | DONE | engine/format/formatter.js, ui/menus.js, ui/controller.js | tests/apps/calculate_sci.test.js |
 | A14 | Angle unit: Degree / Radian / Gradian | DONE | engine/settings/settings.js, ui/controller.js | tests/engine.test.js |
 | A15 | Improper / mixed fraction display setting | DONE | engine/format/formatter.js, ui/controller.js | tests/engine.test.js |
-| A16 | Digit separator setting | IN PROGRESS | engine/format/formatter.js, ui/menus.js | tests/engine/formatter_settings.test.js |
+| A16 | Digit separator setting | DONE | engine/format/formatter.js, ui/menus.js, ui/controller.js | tests/apps/calculate_sci.test.js |
 | A17 | 10 + 2 digit display behavior (10 mantissa digits, 2 exponent digits) | DONE | engine/format/formatter.js | tests/engine/formatter_settings.test.js |
 | A18 | Fraction <-> decimal conversion | DONE | engine/format/formatter.js, ui/controller.js | tests/engine.test.js |
 | A19 | Exact <-> decimal toggle (S<>D) | DONE | engine/numbers/symbolic.js, ui/controller.js | tests/engine.test.js |
@@ -47,14 +47,14 @@ Progress summary (update as you go): `43 / 167 done`
 | B2 | Implicit multiplication (2π, 3(4+1), 2sin30) | DONE | engine/parser/parser.js, ui/controller.js | tests/engine.test.js |
 | B3 | Bracket calculation (deep nesting) | DONE | engine/parser/parser.js, ui/controller.js | tests/engine/parser_evaluator.test.js |
 | B4 | Fraction calculation (exact, arbitrary size) | DONE | engine/numbers/rational.js, ui/editor2d.js | tests/ui/editor_display.test.js |
-| B5 | Degree-minute-second calculation | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
+| B5 | Degree-minute-second calculation | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/apps/calculate_sci.test.js |
 | B6 | Reciprocal | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/engine.test.js |
 | B7 | Percent calculation | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/engine.test.js |
-| B8 | Ratio calculation (a:b = c:x) | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
+| B8 | Ratio calculation (a:b = c:x) | DONE | apps/ratio.js, ui/controller.js | tests/apps/calculate_sci.test.js |
 | B9 | Factorial | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/engine.test.js |
 | B10 | π constant and calculation with π | DONE | engine/numbers/symbolic.js, ui/controller.js | tests/engine.test.js |
 | B11 | Calculation with √ and π (exact symbolic results) | DONE | engine/numbers/symbolic.js, ui/controller.js | tests/engine.test.js |
-| B12 | Rounding function (Rnd) | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
+| B12 | Rounding function (Rnd) | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/apps/calculate_sci.test.js |
 | B13 | Negative sign handling | DONE | engine/parser/parser.js, ui/controller.js | tests/engine.test.js |
 | B14 | Answer memory (Ans) | DONE | ui/controller.js | tests/engine.test.js |
 | B15 | Continuous calculation using previous answer | DONE | ui/controller.js | tests/engine.test.js |
@@ -67,41 +67,41 @@ Progress summary (update as you go): `43 / 167 done`
 
 | ID | Feature | Status | Module | Test |
 |---|---|---|---|---|
-| C1 | Absolute value | TODO | | |
-| C2 | Square and square root | TODO | | |
-| C3 | Power (x^y) and x-th root | TODO | | |
-| C4 | Cube root | TODO | | |
-| C5 | Trig: sin, cos, tan | TODO | | |
-| C6 | Inverse trig: sin⁻¹, cos⁻¹, tan⁻¹ | TODO | | |
-| C7 | Hyperbolic: sinh, cosh, tanh | TODO | | |
-| C8 | Inverse hyperbolic: sinh⁻¹, cosh⁻¹, tanh⁻¹ | TODO | | |
-| C9 | Exponential: 10^x and e^x | TODO | | |
-| C10 | Logarithms: log (base 10) and ln | TODO | | |
-| C11 | Base-specified logarithm (log with any base) | TODO | | |
-| C12 | Transcendental constant e | TODO | | |
-| C13 | Coordinate conversion Pol / Rec | TODO | | |
-| C14 | Permutation nPr | TODO | | |
-| C15 | Combination nCr | TODO | | |
+| C1 | Absolute value | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/apps/calculate_sci.test.js |
+| C2 | Square and square root | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/engine.test.js |
+| C3 | Power (x^y) and x-th root | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/apps/calculate_sci.test.js |
+| C4 | Cube root | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/apps/calculate_sci.test.js |
+| C5 | Trig: sin, cos, tan | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/engine.test.js |
+| C6 | Inverse trig: sin⁻¹, cos⁻¹, tan⁻¹ | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/engine.test.js |
+| C7 | Hyperbolic: sinh, cosh, tanh | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/apps/calculate_sci.test.js |
+| C8 | Inverse hyperbolic: sinh⁻¹, cosh⁻¹, tanh⁻¹ | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/apps/calculate_sci.test.js |
+| C9 | Exponential: 10^x and e^x | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/apps/calculate_sci.test.js |
+| C10 | Logarithms: log (base 10) and ln | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/apps/calculate_sci.test.js |
+| C11 | Base-specified logarithm (log with any base) | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/apps/calculate_sci.test.js |
+| C12 | Transcendental constant e | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/apps/calculate_sci.test.js |
+| C13 | Coordinate conversion Pol / Rec | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/apps/calculate_sci.test.js |
+| C14 | Permutation nPr | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/apps/calculate_sci.test.js |
+| C15 | Combination nCr | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/apps/calculate_sci.test.js |
 | C16 | Prime factorization (display like 2³ × 3 × 5) | DONE | engine/numbers/rational.js, ui/controller.js | tests/ui/editor_display.test.js |
-| C17 | Random number Ran# | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
-| C18 | Random integer RanInt# | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
-| C19 | Summation (Σ) | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
-| C20 | Differentiation d/dx at a point | IN PROGRESS | engine/evaluator/numerical.js | tests/engine/numerical.test.js |
-| C21 | Definite integral (accurate adaptive numerical integration) | IN PROGRESS | engine/evaluator/numerical.js | tests/engine/numerical.test.js |
+| C17 | Random number Ran# | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/apps/calculate_sci.test.js |
+| C18 | Random integer RanInt# | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/apps/calculate_sci.test.js |
+| C19 | Summation (Σ) | DONE | engine/evaluator/evaluator.js, ui/controller.js | tests/apps/calculate_sci.test.js |
+| C20 | Differentiation d/dx at a point | DONE | engine/evaluator/numerical.js, ui/controller.js | tests/apps/calculate_sci.test.js |
+| C21 | Definite integral (accurate adaptive numerical integration) | DONE | engine/evaluator/numerical.js, ui/controller.js | tests/apps/calculate_sci.test.js |
 | C22 | Independent key for variable x | DONE | index.html, ui/controller.js | tests/ui/editor_display.test.js |
-| C23 | Scientific constants (complete list, correct values) | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
-| C24 | Metric / unit conversion (all categories, correct factors) | IN PROGRESS | engine/evaluator/evaluator.js | tests/engine/parser_evaluator.test.js |
+| C23 | Scientific constants (complete list, correct values) | DONE | engine/evaluator/evaluator.js, ui/menus.js | tests/apps/calculate_sci.test.js |
+| C24 | Metric / unit conversion (all categories, correct factors) | DONE | engine/evaluator/evaluator.js, ui/menus.js | tests/apps/calculate_sci.test.js |
 
 ## D. Memory and helper tools
 
 | ID | Feature | Status | Module | Test |
 |---|---|---|---|---|
-| D1 | 9 variables (store and recall) usable in every app | TODO | | |
-| D2 | Variable list screen | TODO | | |
-| D3 | Function memory f(x) and g(x) | TODO | | |
-| D4 | Call f(x)/g(x) from Table and Spreadsheet | TODO | | |
-| D5 | SOLVE function (any variable in an entered equation) | TODO | | |
-| D6 | CATALOG menu (context-sensitive commands, functions, symbols) | TODO | | |
+| D1 | 9 variables (store and recall) usable in every app | DONE | ui/controller.js | tests/apps/calculate_sci.test.js |
+| D2 | Variable list screen | DONE | ui/controller.js | tests/apps/calculate_sci.test.js |
+| D3 | Function memory f(x) and g(x) | DONE | ui/controller.js | tests/apps/calculate_sci.test.js |
+| D4 | Call f(x)/g(x) from Table and Spreadsheet | IN PROGRESS | ui/controller.js | tests/apps/calculate_sci.test.js |
+| D5 | SOLVE function (any variable in an entered equation) | DONE | engine/evaluator/numerical.js, ui/controller.js | tests/apps/calculate_sci.test.js |
+| D6 | CATALOG menu (context-sensitive commands, functions, symbols) | DONE | ui/menus.js, ui/controller.js | tests/apps/calculate_sci.test.js |
 
 ## E. Advanced calculation (Calculate app)
 

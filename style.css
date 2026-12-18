@@ -678,6 +678,37 @@ body {
   font-size: 10px;
 }
 
+.result-list {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  font-size: 15px;
+  line-height: 1.25;
+}
+.result-list-row {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.result-list-k {
+  font-size: 11px;
+  color: var(--lcd-ink-2);
+  font-weight: 700;
+}
+
+.ratio-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.ratio-sep {
+  font-weight: 800;
+  color: var(--lcd-ink-3);
+}
+
 /* ---------------------------------------------------------------------
    Keypad (5-column CW Squircle Layout)
    --------------------------------------------------------------------- */

@@ -95,69 +95,76 @@
     },
   ];
 
-  function buildCatalogItems(app, physConsts, unitConversions) {
+  function buildCatalogItems(app, physConsts, unitConversions, category = "ALL") {
     const baseFuncs = [
-      { label: "∫(expr, a, b)", template: "integ", insert: "integ(", hint: "Definite integral" },
-      { label: "d/dx(expr, a)", template: "deriv", insert: "deriv(", hint: "Derivative at x=a" },
-      { label: "Σ(expr, a, b)", template: "sum", insert: "sum(", hint: "Summation over x" },
-      { label: "f(x) memory", insert: "f(", hint: "Call stored f(x)" },
-      { label: "g(x) memory", insert: "g(", hint: "Call stored g(x)" },
-      { label: "logₐ(b)", insert: "log(", hint: "log(base, val)" },
-      { label: "nCr(n, r)", insert: "nCr(", hint: "Combinations" },
-      { label: "nPr(n, r)", insert: "nPr(", hint: "Permutations" },
-      { label: "gcd(a, b)", insert: "gcd(", hint: "Greatest common divisor" },
-      { label: "lcm(a, b)", insert: "lcm(", hint: "Least common multiple" },
-      { label: "mod(a, b)", insert: "mod(", hint: "Euclidean remainder" },
-      { label: "Pol(x, y)", insert: "Pol(", hint: "Rect → Polar" },
-      { label: "Rec(r, θ)", insert: "Rec(", hint: "Polar → Rect" },
-      { label: "Rnd(x)", insert: "Rnd(", hint: "Round to display format" },
-      { label: "round(x, d)", insert: "round(", hint: "Round to d decimals" },
-      { label: "floor(x)", insert: "floor(", hint: "Floor integer" },
-      { label: "ceil(x)", insert: "ceil(", hint: "Ceiling integer" },
-      { label: "Ran#", insert: "Ran#", hint: "Random [0, 1)" },
-      { label: "RanInt#(a, b)", insert: "RanInt(", hint: "Random integer" },
-      { label: "Prime Factor", action: "primefact", hint: "Factorize result" },
-      { label: "SOLVE (x)", action: "opensolve", hint: "Numerical equation solver" },
+      { label: "∫(expr, a, b)", template: "integ", insert: "integ(", hint: "Definite integral", cat: "FUNC" },
+      { label: "d/dx(expr, a)", template: "deriv", insert: "deriv(", hint: "Derivative at x=a", cat: "FUNC" },
+      { label: "Σ(expr, a, b)", template: "sum", insert: "sum(", hint: "Summation over x", cat: "FUNC" },
+      { label: "f(x) memory", insert: "f(", hint: "Call stored f(x)", cat: "FUNC" },
+      { label: "g(x) memory", insert: "g(", hint: "Call stored g(x)", cat: "FUNC" },
+      { label: "logₐ(b)", insert: "log(", hint: "log(base, val)", cat: "FUNC" },
+      { label: "nCr(n, r)", insert: "nCr(", hint: "Combinations", cat: "FUNC" },
+      { label: "nPr(n, r)", insert: "nPr(", hint: "Permutations", cat: "FUNC" },
+      { label: "gcd(a, b)", insert: "gcd(", hint: "Greatest common divisor", cat: "FUNC" },
+      { label: "lcm(a, b)", insert: "lcm(", hint: "Least common multiple", cat: "FUNC" },
+      { label: "mod(a, b)", insert: "mod(", hint: "Euclidean remainder", cat: "FUNC" },
+      { label: "Pol(x, y)", insert: "Pol(", hint: "Rect → Polar", cat: "FUNC" },
+      { label: "Rec(r, θ)", insert: "Rec(", hint: "Polar → Rect", cat: "FUNC" },
+      { label: "Rnd(x)", insert: "Rnd(", hint: "Round to display format", cat: "FUNC" },
+      { label: "round(x, d)", insert: "round(", hint: "Round to d decimals", cat: "FUNC" },
+      { label: "floor(x)", insert: "floor(", hint: "Floor integer", cat: "FUNC" },
+      { label: "ceil(x)", insert: "ceil(", hint: "Ceiling integer", cat: "FUNC" },
+      { label: "Ran#", insert: "Ran#", hint: "Random [0, 1)", cat: "FUNC" },
+      { label: "RanInt#(a, b)", insert: "RanInt(", hint: "Random integer", cat: "FUNC" },
+      { label: "Prime Factor", action: "primefact", hint: "Factorize result", cat: "TOOLS" },
+      { label: "SOLVE (eq)", action: "opensolve", hint: "Numerical equation solver", cat: "TOOLS" },
+      { label: "Define f(x)/g(x)", action: "openfunc", hint: "Edit function memory", cat: "TOOLS" },
     ];
 
     const cmplxItems = [
-      { label: "i (imag unit)", insert: "i", hint: "√(-1)" },
-      { label: "∠ (polar angle)", insert: "∠", hint: "r∠θ entry" },
-      { label: "arg(z)", insert: "arg(", hint: "Argument angle" },
-      { label: "conj(z)", insert: "conj(", hint: "Complex conjugate" },
-      { label: "Re(z)", insert: "Re(", hint: "Real part" },
-      { label: "Im(z)", insert: "Im(", hint: "Imaginary part" },
-      { label: "abs(z)", insert: "abs(", hint: "Modulus |z|" },
+      { label: "i (imag unit)", insert: "i", hint: "√(-1)", cat: "FUNC" },
+      { label: "∠ (polar angle)", insert: "∠", hint: "r∠θ entry", cat: "FUNC" },
+      { label: "arg(z)", insert: "arg(", hint: "Argument angle", cat: "FUNC" },
+      { label: "conj(z)", insert: "conj(", hint: "Complex conjugate", cat: "FUNC" },
+      { label: "Re(z)", insert: "Re(", hint: "Real part", cat: "FUNC" },
+      { label: "Im(z)", insert: "Im(", hint: "Imaginary part", cat: "FUNC" },
+      { label: "abs(z)", insert: "abs(", hint: "Modulus |z|", cat: "FUNC" },
     ];
 
     const baseNItems = [
-      { label: "AND", insert: " AND ", hint: "Bitwise AND" },
-      { label: "OR", insert: " OR ", hint: "Bitwise OR" },
-      { label: "XOR", insert: " XOR ", hint: "Bitwise XOR" },
-      { label: "XNOR", insert: " XNOR ", hint: "Bitwise XNOR" },
-      { label: "NOT", insert: "NOT ", hint: "Bitwise NOT" },
-      { label: "NEG", insert: "NEG ", hint: "Two's complement" },
-      { label: "d# (Dec)", insert: "d#", hint: "Decimal prefix" },
-      { label: "h# (Hex)", insert: "h#", hint: "Hex prefix" },
-      { label: "b# (Bin)", insert: "b#", hint: "Binary prefix" },
-      { label: "o# (Oct)", insert: "o#", hint: "Octal prefix" },
+      { label: "AND", insert: " AND ", hint: "Bitwise AND", cat: "FUNC" },
+      { label: "OR", insert: " OR ", hint: "Bitwise OR", cat: "FUNC" },
+      { label: "XOR", insert: " XOR ", hint: "Bitwise XOR", cat: "FUNC" },
+      { label: "XNOR", insert: " XNOR ", hint: "Bitwise XNOR", cat: "FUNC" },
+      { label: "NOT", insert: "NOT ", hint: "Bitwise NOT", cat: "FUNC" },
+      { label: "NEG", insert: "NEG ", hint: "Two's complement", cat: "FUNC" },
+      { label: "d# (Dec)", insert: "d#", hint: "Decimal prefix", cat: "FUNC" },
+      { label: "h# (Hex)", insert: "h#", hint: "Hex prefix", cat: "FUNC" },
+      { label: "b# (Bin)", insert: "b#", hint: "Binary prefix", cat: "FUNC" },
+      { label: "o# (Oct)", insert: "o#", hint: "Octal prefix", cat: "FUNC" },
     ];
 
     const constItems = (physConsts || []).map((c) => ({
       label: `${c.symbol} (${c.name})`,
       insert: String(c.value).replace(/e([+-]?\d+)/i, "×10^$1"),
       hint: c.unit,
+      cat: "CONST",
     }));
 
     const convItems = (unitConversions || []).map((u) => ({
       label: `${u.from} → ${u.to}`,
       conversionId: u.id,
       hint: u.cat,
+      cat: "CONV",
     }));
 
-    if (app === "BASE-N") return [...baseNItems, ...baseFuncs.slice(0, 3)];
-    if (app === "CMPLX") return [...cmplxItems, ...baseFuncs, ...constItems];
-    return [...baseFuncs, ...cmplxItems.slice(2), ...constItems, ...convItems];
+    let all;
+    if (app === "BASE-N") all = [...baseNItems, ...baseFuncs.slice(0, 3)];
+    else if (app === "CMPLX") all = [...cmplxItems, ...baseFuncs, ...constItems];
+    else all = [...baseFuncs, ...cmplxItems.slice(2), ...constItems, ...convItems];
+
+    if (!category || category === "ALL") return all;
+    return all.filter((item) => item.cat === category);
   }
 
   const SETTINGS_MENU_SCHEMA = [

@@ -31,10 +31,13 @@
   const settingsStore = new Core.SettingsStore(storageAdapter, SETTINGS_STORAGE_KEY);
   const editor = new Editor2D();
 
+  const CAT_TABS = ["ALL", "FUNC", "CONST", "CONV", "TOOLS"];
+
   const state = {
     app: "CALC",          // CALC | CMPLX | BASE-N | EQN | TABLE | STAT | MATRIX | VECTOR | INEQ | RATIO | SHEET | MATHBOX | GRAPH | SETTINGS | AUTH
-    overlay: null,        // null | "HOME" | "CATALOG" | "SOLVE" | "PRIME" | "UNITS"
+    overlay: null,        // null | "HOME" | "CATALOG" | "SOLVE" | "FUNC" | "VARS"
     overlayIndex: 0,
+    catalogCat: "ALL",
     settingsIndex: 0,
     poweredOff: false,
 
@@ -66,6 +69,7 @@
     errorPos: null,
     lastResultValue: 0,
     lastExactValue: null,
+    resultList: null,
     primeFactorsText: null,
 
     history: [],
@@ -73,10 +77,19 @@
 
     solveState: {
       expr: "x^2-2=0",
+      targetVar: "x",
       guess: "1",
       activeField: 0,
-      resultText: "",
+      result: null,
+      residual: null,
+      error: "",
     },
+
+    funcState: {
+      activeField: 0, // 0: f(x), 1: g(x)
+    },
+
+    ratio: global.AppRatio ? global.AppRatio.createRatioState() : { fields: ["3", "4", "6", "x"], activeField: 0, resultText: "x = 8", error: "" },
 
     baseN: { base: 10, expr: "0", value: 0, error: "" },
 
@@ -421,12 +434,15 @@
     if (state.overlay === "CATALOG") {
       el.lcdOverlay.hidden = false;
       el.screenMain.style.display = "none";
-      const items = buildCatalogItems(state.app, Core.PHYS_CONSTS, Core.UNIT_CONVERSIONS);
+      const items = buildCatalogItems(state.app, Core.PHYS_CONSTS, Core.UNIT_CONVERSIONS, state.catalogCat);
       if (state.overlayIndex >= items.length) state.overlayIndex = 0;
       const start = Math.max(0, Math.min(state.overlayIndex - 2, items.length - 5));
       const slice = items.slice(start, start + 5);
       el.lcdOverlay.innerHTML = `
-        <div class="lcd-title"><span>CATALOG (${state.overlayIndex + 1}/${items.length})</span><span class="lcd-hint">▲▼ / EXE / AC</span></div>
+        <div class="lcd-title"><span>CATALOG [${state.catalogCat}] (${items.length ? state.overlayIndex + 1 : 0}/${items.length})</span><span class="lcd-hint">◀▶ tab • ▲▼ • EXE</span></div>
+        <div class="eqn-tabs">
+          ${CAT_TABS.map((t) => `<button type="button" class="eqn-tab ${state.catalogCat === t ? "active" : ""}" data-cat-tab="${t}">${t}</button>`).join("")}
+        </div>
         <div class="lcd-list">
           ${slice.map((item, i) => {
             const realIdx = start + i;
@@ -436,8 +452,124 @@
             </div>`;
           }).join("")}
         </div>`;
+      el.lcdOverlay.querySelectorAll("[data-cat-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.catalogCat = btn.dataset.catTab;
+          state.overlayIndex = 0;
+          render();
+        });
+      });
       el.lcdOverlay.querySelectorAll("[data-cat-idx]").forEach((row) => {
         row.addEventListener("click", () => selectCatalogItem(Number(row.dataset.catIdx)));
+      });
+      return true;
+    }
+
+    if (state.overlay === "SOLVE") {
+      el.lcdOverlay.hidden = false;
+      el.screenMain.style.display = "none";
+      const sv = state.solveState;
+      const fields = [
+        { label: "Eq", val: sv.expr },
+        { label: "Var", val: sv.targetVar },
+        { label: "Guess", val: sv.guess },
+      ];
+      el.lcdOverlay.innerHTML = `
+        <div class="lcd-title"><span>SOLVE</span><span class="lcd-hint">◀▶ field • EXE solve • AC</span></div>
+        <div class="eqn-fields">
+          ${fields.map((f, idx) => `
+            <span class="eqn-field ${sv.activeField === idx ? "active" : ""}" data-solve-idx="${idx}">
+              <strong>${f.label}:</strong>${Core.escapeHtml(f.val || "_")}
+            </span>
+          `).join("")}
+        </div>
+        <div class="eqn-solutions">
+          ${sv.error ? `<div class="error">${Core.escapeHtml(sv.error)}</div>` : sv.result !== null ? `
+            <div>${sv.targetVar} = ${Core.escapeHtml(formatPlainNumber(sv.result))}</div>
+            <div class="lcd-hint">L−R = ${Core.escapeHtml(formatPlainNumber(sv.residual))}</div>
+          ` : `<div class="lcd-hint">Enter equation (e.g. x^2-2=0) &amp; press EXE</div>`}
+        </div>`;
+      el.lcdOverlay.querySelectorAll("[data-solve-idx]").forEach((f) => {
+        f.addEventListener("click", () => { sv.activeField = Number(f.dataset.solveIdx); render(); });
+      });
+      return true;
+    }
+
+    if (state.overlay === "FUNC") {
+      el.lcdOverlay.hidden = false;
+      el.screenMain.style.display = "none";
+      const active = state.funcState.activeField;
+      el.lcdOverlay.innerHTML = `
+        <div class="lcd-title"><span>FUNCTION MEMORY</span><span class="lcd-hint">▲▼ switch • EXE insert • AC</span></div>
+        <div class="lcd-list">
+          <div class="lcd-row ${active === 0 ? "selected" : ""}" data-fn-idx="0">
+            <span><strong>f(x)=</strong>${Core.escapeHtml(state.functions.f || "_")}</span>
+            <span class="lcd-meta">Insert f(</span>
+          </div>
+          <div class="lcd-row ${active === 1 ? "selected" : ""}" data-fn-idx="1">
+            <span><strong>g(x)=</strong>${Core.escapeHtml(state.functions.g || "_")}</span>
+            <span class="lcd-meta">Insert g(</span>
+          </div>
+        </div>
+        <div class="lcd-hint">Type expression directly to edit active function; Table/Sheet can call f(x), g(x).</div>`;
+      el.lcdOverlay.querySelectorAll("[data-fn-idx]").forEach((r) => {
+        r.addEventListener("click", () => {
+          state.funcState.activeField = Number(r.dataset.fnIdx);
+          render();
+        });
+      });
+      return true;
+    }
+
+    if (state.overlay === "VARS") {
+      el.lcdOverlay.hidden = false;
+      el.screenMain.style.display = "none";
+      const names = ["A", "B", "C", "D", "E", "F", "x", "y", "M", "Ans", "PreAns"];
+      if (state.overlayIndex >= names.length) state.overlayIndex = 0;
+      const start = Math.max(0, Math.min(state.overlayIndex - 2, names.length - 5));
+      const slice = names.slice(start, start + 5);
+      el.lcdOverlay.innerHTML = `
+        <div class="lcd-title"><span>VARIABLES (${state.overlayIndex + 1}/${names.length})</span><span class="lcd-hint">▲▼ • EXE insert • AC</span></div>
+        <div class="lcd-list">
+          ${slice.map((nm, i) => {
+            const realIdx = start + i;
+            const val = nm === "M" ? state.memory : nm === "Ans" ? state.ans : nm === "PreAns" ? state.preAns : state.vars[nm];
+            return `<div class="lcd-row ${realIdx === state.overlayIndex ? "selected" : ""}" data-v-idx="${realIdx}">
+              <span><strong>${nm}</strong></span>
+              <span class="lcd-meta">${Core.escapeHtml(formatPlainNumber(val))}</span>
+            </div>`;
+          }).join("")}
+        </div>`;
+      el.lcdOverlay.querySelectorAll("[data-v-idx]").forEach((row) => {
+        row.addEventListener("click", () => {
+          const nm = names[Number(row.dataset.vIdx)];
+          state.overlay = null;
+          startFreshIfNeeded(false);
+          editor.insertToken(nm, nm);
+          syncExprSnapshot();
+          render();
+        });
+      });
+      return true;
+    }
+
+    if (state.app === "RATIO") {
+      el.lcdOverlay.hidden = false;
+      el.screenMain.style.display = "none";
+      const rt = state.ratio;
+      el.lcdOverlay.innerHTML = `
+        <div class="lcd-title"><span>RATIO (a : b = c : d)</span><span class="lcd-hint">◀▶ field • x unknown • EXE</span></div>
+        <div class="ratio-row">
+          ${rt.fields.map((v, idx) => `
+            ${idx === 1 || idx === 3 ? '<span class="ratio-sep">:</span>' : idx === 2 ? '<span class="ratio-sep">=</span>' : ""}
+            <span class="eqn-field ${rt.activeField === idx ? "active" : ""}" data-ratio-idx="${idx}">${Core.escapeHtml(v || "_")}</span>
+          `).join("")}
+        </div>
+        <div class="eqn-solutions">
+          ${rt.error ? `<div class="error">${Core.escapeHtml(rt.error)}</div>` : `<div>${Core.escapeHtml(rt.resultText)}</div>`}
+        </div>`;
+      el.lcdOverlay.querySelectorAll("[data-ratio-idx]").forEach((f) => {
+        f.addEventListener("click", () => { rt.activeField = Number(f.dataset.ratioIdx); render(); });
       });
       return true;
     }
@@ -564,7 +696,7 @@
       return true;
     }
 
-    if (["MATRIX", "VECTOR", "INEQ", "RATIO", "SHEET", "MATHBOX", "GRAPH", "AUTH"].includes(state.app)) {
+    if (["MATRIX", "VECTOR", "INEQ", "SHEET", "MATHBOX", "GRAPH", "AUTH"].includes(state.app)) {
       el.lcdOverlay.hidden = false;
       el.screenMain.style.display = "none";
       el.lcdOverlay.innerHTML = `
@@ -620,6 +752,10 @@
           el.resultDisplay.textContent = state.errorMessage || "Math ERROR";
         } else if (state.primeFactorsText) {
           el.resultDisplay.innerHTML = state.primeFactorsText;
+        } else if (state.resultList && state.resultList.length) {
+          el.resultDisplay.innerHTML = `<div class="result-list">${state.resultList
+            .map((row) => `<div class="result-list-row"><span class="result-list-k">${Core.escapeHtml(row.k)}=</span><span>${Core.escapeHtml(row.v)}</span></div>`)
+            .join("")}</div>`;
         } else if (state.app === "CMPLX") {
           el.resultDisplay.innerHTML = Core.formatComplex(state.lastComplexValue, s, state.complexPolar).html;
         } else {
@@ -766,6 +902,7 @@
     const plainExpr = editor.toPlainText();
     const snap = editor.serializeState();
     state.primeFactorsText = null;
+    state.resultList = null;
     state.errorPos = null;
 
     if (forceDecimal) {
@@ -798,10 +935,19 @@
 
         if (res.polRec && "r" in res.polRec) {
           state.subText = `r=${formatPlainNumber(res.polRec.r)}, θ=${formatPlainNumber(res.polRec.theta)}`;
+          state.resultList = [
+            { k: "r", v: formatPlainNumber(res.polRec.r) },
+            { k: "θ", v: formatPlainNumber(res.polRec.theta) },
+          ];
         } else if (res.polRec && "x" in res.polRec) {
           state.subText = `x=${formatPlainNumber(res.polRec.x)}, y=${formatPlainNumber(res.polRec.y)}`;
+          state.resultList = [
+            { k: "x", v: formatPlainNumber(res.polRec.x) },
+            { k: "y", v: formatPlainNumber(res.polRec.y) },
+          ];
         } else {
           state.subText = "";
+          state.resultList = null;
         }
 
         if (res.assignVars) {
@@ -876,6 +1022,7 @@
   function switchApp(appId) {
     state.app = appId;
     state.overlay = null;
+    if (appId === "SETTINGS") state.settingsIndex = 0;
     state.justEvaluated = false;
     state.hasError = false;
     state.shiftActive = false;
@@ -887,14 +1034,60 @@
     render();
   }
 
+  function runSolve() {
+    const sv = state.solveState;
+    try {
+      const raw = sv.expr.trim();
+      const ast = Core.parseExpression(raw.includes("=") ? raw : `${raw}=0`, {
+        allowEquation: true,
+        autoBalance: true,
+      });
+      const lhsAst = ast.type === "Equation" ? ast.lhs : ast;
+      const rhsAst = ast.type === "Equation" ? ast.rhs : { type: "Num", value: 0, raw: "0", pos: 0 };
+      const guessVal = Core.evaluateReal(sv.guess || "0", ctx()).value;
+      const vName = sv.targetVar || "x";
+      const fn = (v) => {
+        const localCtx = { ...ctx(), vars: { ...state.vars, [vName]: v } };
+        const l = Core.evalRealNode(lhsAst, localCtx, null, 0).value;
+        const r = Core.evalRealNode(rhsAst, localCtx, null, 0).value;
+        return l - r;
+      };
+      const solved = Core.solveEquation(fn, guessVal);
+      sv.result = solved.x;
+      sv.residual = solved.residual;
+      sv.error = "";
+      state.vars[vName] = solved.x;
+      state.ans = solved.x;
+      state.lastResultValue = solved.x;
+      savePersistentState();
+    } catch (e) {
+      sv.error = e && e.message ? e.message : "Can't Solve";
+      sv.result = null;
+      sv.residual = null;
+    }
+    render();
+  }
+
   function selectCatalogItem(idx) {
-    const items = buildCatalogItems(state.app, Core.PHYS_CONSTS, Core.UNIT_CONVERSIONS);
+    const items = buildCatalogItems(state.app, Core.PHYS_CONSTS, Core.UNIT_CONVERSIONS, state.catalogCat);
     const item = items[idx];
     if (!item) return;
     state.overlay = null;
 
     if (item.action === "primefact") {
       handleAction("primefact");
+      return;
+    }
+    if (item.action === "opensolve") {
+      const cur = editor.toEngineString().trim();
+      if (cur && cur.includes("=")) state.solveState.expr = cur;
+      state.overlay = "SOLVE";
+      render();
+      return;
+    }
+    if (item.action === "openfunc") {
+      state.overlay = "FUNC";
+      render();
       return;
     }
     if (item.conversionId) {
@@ -1195,7 +1388,11 @@
     }
 
     if (state.stoPending && action !== "shift" && action !== "alpha" && action !== "ac") {
-      if (action === "mplus") { storeToVariable("M"); return; }
+      const stoActionMap = { recip: "A", pow2: "B", sqrt: "C", pow: "D", log: "E", hyp: "F", sin: "x", cos: "y", varx: "x", mplus: "M" };
+      if (action in stoActionMap) {
+        storeToVariable(stoActionMap[action]);
+        return;
+      }
     }
 
     // Overlays
@@ -1236,13 +1433,27 @@
     }
 
     if (state.overlay === "CATALOG") {
-      const items = buildCatalogItems(state.app, Core.PHYS_CONSTS, Core.UNIT_CONVERSIONS);
-      if (action === "up") {
+      const items = buildCatalogItems(state.app, Core.PHYS_CONSTS, Core.UNIT_CONVERSIONS, state.catalogCat);
+      if (action === "left") {
+        const ti = CAT_TABS.indexOf(state.catalogCat);
+        state.catalogCat = CAT_TABS[(ti + CAT_TABS.length - 1) % CAT_TABS.length];
+        state.overlayIndex = 0;
+        render();
+        return;
+      }
+      if (action === "right") {
+        const ti = CAT_TABS.indexOf(state.catalogCat);
+        state.catalogCat = CAT_TABS[(ti + 1) % CAT_TABS.length];
+        state.overlayIndex = 0;
+        render();
+        return;
+      }
+      if (action === "up" && items.length) {
         state.overlayIndex = (state.overlayIndex + items.length - 1) % items.length;
         render();
         return;
       }
-      if (action === "down") {
+      if (action === "down" && items.length) {
         state.overlayIndex = (state.overlayIndex + 1) % items.length;
         render();
         return;
@@ -1256,6 +1467,86 @@
         render();
         return;
       }
+    }
+
+    if (state.overlay === "SOLVE") {
+      const sv = state.solveState;
+      const solveVars = ["x", "y", "A", "B", "C", "D", "E", "F"];
+      if (action === "left") { sv.activeField = (sv.activeField + 2) % 3; render(); return; }
+      if (action === "right") { sv.activeField = (sv.activeField + 1) % 3; render(); return; }
+      if (action === "up" || action === "down") {
+        if (sv.activeField === 1) {
+          const vi = solveVars.indexOf(sv.targetVar);
+          sv.targetVar = solveVars[(vi + (action === "down" ? 1 : solveVars.length - 1)) % solveVars.length];
+          render();
+          return;
+        }
+      }
+      if (action === "del") {
+        if (sv.activeField === 0) sv.expr = sv.expr.slice(0, -1);
+        else if (sv.activeField === 2) sv.guess = sv.guess.slice(0, -1);
+        render();
+        return;
+      }
+      if (action === "digit" || action === "dot" || action === "sub" || action === "add" || action === "mul" || action === "div" || action === "pow" || action === "varx") {
+        const ch = action === "digit" ? payload : action === "dot" ? "." : action === "sub" ? "-" : action === "add" ? "+" : action === "mul" ? "*" : action === "div" ? "/" : action === "pow" ? "^" : "x";
+        if (sv.activeField === 0) sv.expr += ch;
+        else if (sv.activeField === 2) sv.guess += ch;
+        render();
+        return;
+      }
+      if (action === "equals") { runSolve(); return; }
+      if (action === "ac") { state.overlay = null; render(); return; }
+      return;
+    }
+
+    if (state.overlay === "FUNC") {
+      const key = state.funcState.activeField === 0 ? "f" : "g";
+      if (action === "up" || action === "down") {
+        state.funcState.activeField = state.funcState.activeField === 0 ? 1 : 0;
+        render();
+        return;
+      }
+      if (action === "del") {
+        state.functions[key] = state.functions[key].slice(0, -1);
+        savePersistentState();
+        render();
+        return;
+      }
+      if (action === "digit" || action === "dot" || action === "sub" || action === "add" || action === "mul" || action === "div" || action === "pow" || action === "varx") {
+        const ch = action === "digit" ? payload : action === "dot" ? "." : action === "sub" ? "-" : action === "add" ? "+" : action === "mul" ? "*" : action === "div" ? "/" : action === "pow" ? "^" : "x";
+        state.functions[key] += ch;
+        savePersistentState();
+        render();
+        return;
+      }
+      if (action === "equals") {
+        state.overlay = null;
+        startFreshIfNeeded(false);
+        editor.insertToken(`${key}(`, `${key}(`);
+        syncExprSnapshot();
+        render();
+        return;
+      }
+      if (action === "ac") { state.overlay = null; render(); return; }
+      return;
+    }
+
+    if (state.overlay === "VARS") {
+      const names = ["A", "B", "C", "D", "E", "F", "x", "y", "M", "Ans", "PreAns"];
+      if (action === "up") { state.overlayIndex = (state.overlayIndex + names.length - 1) % names.length; render(); return; }
+      if (action === "down") { state.overlayIndex = (state.overlayIndex + 1) % names.length; render(); return; }
+      if (action === "equals") {
+        const nm = names[state.overlayIndex];
+        state.overlay = null;
+        startFreshIfNeeded(false);
+        editor.insertToken(nm, nm);
+        syncExprSnapshot();
+        render();
+        return;
+      }
+      if (action === "ac" || action === "vars") { state.overlay = null; render(); return; }
+      return;
     }
 
     if (state.app === "SETTINGS" && !["shift", "alpha", "home", "ac", "historytoggle", "varstoggle", "helptoggle"].includes(action)) {
@@ -1322,6 +1613,29 @@
       if (action === "equals") { buildTable(); return; }
     }
 
+    if (state.app === "RATIO" && !["shift", "alpha", "home", "ac", "historytoggle", "varstoggle", "helptoggle"].includes(action)) {
+      const rt = state.ratio;
+      if (action === "left") { rt.activeField = (rt.activeField + 3) % 4; render(); return; }
+      if (action === "right") { rt.activeField = (rt.activeField + 1) % 4; render(); return; }
+      if (action === "del") {
+        rt.fields[rt.activeField] = (rt.fields[rt.activeField] || "").slice(0, -1);
+        render();
+        return;
+      }
+      if (action === "digit" || action === "dot" || action === "sub" || action === "varx") {
+        const ch = action === "digit" ? payload : action === "dot" ? "." : action === "sub" ? "-" : "x";
+        if (ch === "x") rt.fields[rt.activeField] = "x";
+        else rt.fields[rt.activeField] = (rt.fields[rt.activeField] === "x" ? "" : rt.fields[rt.activeField]) + ch;
+        render();
+        return;
+      }
+      if (action === "equals") {
+        if (global.AppRatio) global.AppRatio.solveRatioState(rt, ctx());
+        render();
+        return;
+      }
+    }
+
     if (state.app === "STAT" && !["shift", "alpha", "home", "ac", "historytoggle", "varstoggle", "helptoggle"].includes(action)) {
       if (action === "digit" || action === "dot" || action === "sub") {
         state.stat.input += action === "digit" ? payload : action === "dot" ? "." : "-";
@@ -1362,8 +1676,15 @@
         render();
         return;
       case "catalog":
-        state.overlay = state.overlay === "CATALOG" ? null : "CATALOG";
-        state.overlayIndex = 0;
+        if (state.shiftActive) {
+          state.overlay = "CATALOG";
+          state.catalogCat = "CONST";
+          state.overlayIndex = 0;
+        } else {
+          state.overlay = state.overlay === "CATALOG" ? null : "CATALOG";
+          state.catalogCat = "ALL";
+          state.overlayIndex = 0;
+        }
         state.shiftActive = false;
         state.alphaActive = false;
         render();
@@ -1419,16 +1740,16 @@
         return;
       }
       case "mplus":
+        if (state.shiftActive) {
+          state.stoPending = !state.stoPending;
+          state.shiftActive = false;
+          render();
+          return;
+        }
         try {
           const v = getCurrentValue();
-          if (state.shiftActive) {
-            state.memory = v;
-            showToast("STO → M");
-          } else {
-            state.memory += v;
-            showToast("M+");
-          }
-          state.shiftActive = false;
+          state.memory += v;
+          showToast("M+");
           savePersistentState();
         } catch (e) {
           state.hasError = true;
@@ -1440,7 +1761,8 @@
       case "mminus":
         if (state.shiftActive) {
           state.shiftActive = false;
-          toggleDrawer(el.varsPanel, el.varsToggle);
+          state.overlay = "VARS";
+          state.overlayIndex = 0;
           render();
           return;
         }
@@ -1660,9 +1982,20 @@
           editor.insertTemplate("frac");
         }
         break;
+      case "vars":
+        state.overlay = state.overlay === "VARS" ? null : "VARS";
+        state.overlayIndex = 0;
+        state.shiftActive = false;
+        render();
+        return;
       case "varx":
-        if (state.shiftActive) editor.insertToken("f(", "f(");
-        else editor.insertChar("x");
+        if (state.shiftActive) {
+          state.shiftActive = false;
+          state.overlay = "FUNC";
+          render();
+          return;
+        }
+        editor.insertChar("x");
         break;
       case "integ":
         editor.insertTemplate(state.shiftActive ? "deriv" : "integ");
@@ -1735,6 +2068,11 @@
     btn.addEventListener("click", () => {
       btn.blur();
       if (wakeIfAsleep() && action === "ac") return;
+
+      if (state.stoPending && alphaInsert !== undefined && /^[A-Fxy]$/.test(alphaInsert)) {
+        storeToVariable(alphaInsert);
+        return;
+      }
 
       if (state.alphaActive && alphaInsert !== undefined && !["shift", "alpha", "ac", "del", "home", "catalog"].includes(action)) {
         if (state.app === "TABLE") {
@@ -1930,6 +2268,28 @@
     if (k === "End") { e.preventDefault(); flashAction("right"); state.shiftActive = true; handleAction("right"); return; }
     if (k === "ArrowUp") { e.preventDefault(); flashAction("up"); handleAction("up"); return; }
     if (k === "ArrowDown") { e.preventDefault(); flashAction("down"); handleAction("down"); return; }
+
+    if (state.stoPending && /^[a-fA-FxyM]$/.test(k)) {
+      const target = /^[a-fA-FM]$/.test(k) ? k.toUpperCase() : k.toLowerCase();
+      storeToVariable(target);
+      return;
+    }
+
+    if (state.overlay === "SOLVE" || state.overlay === "FUNC") {
+      const targetObj = state.overlay === "SOLVE" ? state.solveState : null;
+      if (k.length === 1 && /^[a-zA-Z0-9.=+\-*/^(),]$/.test(k)) {
+        if (targetObj) {
+          if (targetObj.activeField === 0) targetObj.expr += k;
+          else if (targetObj.activeField === 2) targetObj.guess += k;
+        } else {
+          const fnKey = state.funcState.activeField === 0 ? "f" : "g";
+          state.functions[fnKey] += k;
+          savePersistentState();
+        }
+        render();
+        return;
+      }
+    }
 
     if (state.overlay) {
       if (/^[a-fA-F]$/.test(k) && state.overlay === "HOME") {
